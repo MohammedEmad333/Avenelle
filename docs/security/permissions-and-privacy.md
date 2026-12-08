@@ -1,0 +1,101 @@
+# Permissions and Privacy
+
+**Status:** Proposed security requirements for the Avenelle MVP.
+
+## 1. Privacy principles
+
+- Collect only information required for a user-requested feature.
+- Explain permission requests in context.
+- Make microphone and other sensitive activity visible.
+- Separate conversation history from durable memory.
+- Do not persist raw voice recordings by default.
+- Provide controls to review, correct, export, and delete stored memories.
+- Do not silently move local-only information to a cloud provider.
+- Document data retention and deletion behavior before production release.
+
+## 2. Android permissions
+
+- Request runtime permissions only when the relevant feature is invoked.
+- Microphone permission is requested when the user starts a voice feature.
+- Camera, contacts, notifications, location, and broad file access are not blanket MVP permissions.
+- Prefer Android intents, scoped storage, and standard platform APIs over broad access.
+- Accessibility Service is not required for the initial MVP.
+- Background microphone capture and always-on wake-word detection are excluded from the initial MVP.
+
+## 3. Voice data
+
+- Push-to-talk capture ends when the request is submitted or cancelled.
+- Real-time voice capture is limited to an explicitly initiated session.
+- Show a clear recording/session indicator.
+- Provide an immediate stop control.
+- Raw audio is not persisted by default.
+- Any future audio retention feature requires a separate documented purpose, retention period, and explicit opt-in.
+- Transcripts are conversation data and follow conversation retention controls.
+
+## 4. Memory
+
+- Durable memories require user approval or an explicitly enabled, understandable memory policy.
+- Store provenance, category, timestamps, and approval state.
+- Do not store sensitive information unless the feature has a clearly justified purpose and suitable protections.
+- Enforce owner authorization on all memory reads, updates, exports, and deletions.
+- Deletion must propagate to synchronized copies according to the published retention policy.
+- Local cache encryption keys must be protected using Android Keystore-backed mechanisms.
+
+## 5. Provider credentials and cloud inference
+
+- Provider credentials must never be embedded in the APK or exposed to the mobile client after submission.
+- Encrypt server-side credentials using authenticated encryption.
+- Keep encryption keys outside the database and source repository.
+- Never log secrets, authorization headers, or raw provider request credentials.
+- Enforce per-user provider ownership and usage limits.
+- Display applicable pricing and require an approved billing model before enabling paid services.
+- Do not send local-only data to a cloud provider without user authorization.
+
+## 6. Android actions
+
+Use a capability registry with server-side and client-side validation.
+
+Action classes:
+
+1. Read-only actions.
+2. Reversible local actions.
+3. Sensitive or externally consequential actions.
+
+Sensitive actions require explicit confirmation that describes the operation and its target. The model's request alone is not authorization.
+
+The MVP excludes unrestricted shell commands, arbitrary generated code execution, broad file access, and self-modifying code.
+
+## 7. Network and backend
+
+- Require HTTPS for API traffic.
+- Authenticate real-time voice transports.
+- Use short-lived, revocable sessions.
+- Enforce tenant isolation on every user-owned resource.
+- Validate input sizes, schemas, origins, and authorization.
+- Apply rate limits and bounded execution.
+- Keep audit events free of raw credentials and unnecessary private content.
+
+## 8. Testing requirements
+
+- Verify permission-denied and permission-revoked behavior.
+- Verify microphone capture stops when a session ends.
+- Verify no raw audio is persisted by default.
+- Test memory isolation, export, and deletion.
+- Test provider credential encryption and ownership.
+- Test action confirmation bypass attempts.
+- Test unauthorized cross-account access.
+- Test logging and error responses for secret leakage.
+
+## 9. Release gates
+
+Before release, document:
+
+- Data inventory and purposes.
+- Retention and deletion periods.
+- Cloud provider data handling.
+- Memory synchronization behavior.
+- Voice provider retention behavior.
+- Android permission rationale.
+- Incident response and account recovery.
+
+Production deployment and public distribution require separate owner approval.
