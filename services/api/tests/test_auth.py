@@ -128,3 +128,9 @@ def test_account_rate_limit_applies_across_requests(client: TestClient) -> None:
     assert responses[0] == 401
     assert set(responses) == {401, 429}
     assert login(client, "other@example.com").status_code == 401
+
+
+def test_auth_cache_control_uses_request_path(client: TestClient) -> None:
+    response = client.get("/v1/auth/me", headers={"Host": "["})
+    assert response.status_code == 401
+    assert response.headers["Cache-Control"] == "no-store"

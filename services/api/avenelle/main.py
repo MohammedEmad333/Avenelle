@@ -55,7 +55,7 @@ async def handle_errors(request: Request, call_next: Callable[[Request], Awaitab
         logger.error("Unhandled request failure")
         response = JSONResponse({"detail": "Internal server error"}, status_code=500)
 
-    if request.url.path.startswith("/v1/auth/"):
+    if request.scope["path"].startswith("/v1/auth/"):
         response.headers["Cache-Control"] = "no-store"
     return response
 

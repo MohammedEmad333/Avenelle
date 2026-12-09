@@ -1,7 +1,7 @@
 # ADR 0002 — PostgreSQL and revocable authentication sessions
 
 **Date:** 2026-12-09
-**Status:** Proposed
+**Status:** Accepted
 
 ## Context
 
