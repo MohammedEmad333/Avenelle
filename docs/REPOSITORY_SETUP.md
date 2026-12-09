@@ -108,3 +108,11 @@ Brahma Evo is source-available under a restrictive personal-use license. Its arc
 - No real user data in development fixtures.
 - No destructive database migration without verified backups and approval.
 - No paid inference or voice service without an approved billing model and explicit spending controls.
+
+## Foundation CI implementation notes
+
+- The API job installs the pinned service requirements plus test and lint tools, then runs Ruff and pytest.
+- The Android job resolves Flutter packages before formatting, analysis, tests, and a debug APK build.
+- The secrets job scans repository history with Gitleaks and requires read access to pull-request metadata.
+- CI uses mock-only tests; it does not require live AI provider credentials or paid services.
+- The initial workflow is a starting point. Add required status checks to branch protection only after observing stable check names from successful runs.
