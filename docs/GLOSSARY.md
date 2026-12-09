@@ -14,6 +14,8 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 - **Cloud Inference:** AI processing performed by a remote model provider.
 - **Conversation:** A sequence of user and assistant messages. Conversation history is not automatically a durable memory.
 - **FastAPI:** The Python web framework used for Avenelle's independent backend.
+- **Generation Usage:** Request and character counts recorded with the cost in millionths of the billing currency. This milestone records zero cost.
+- **Generation:** A request to produce an assistant response, with an ID, terminal status, and usage record.
 - **Health Check:** A lightweight API endpoint that reports process liveness or service readiness.
 - **Hybrid AI:** An architecture that combines cloud inference with selected on-device capabilities.
 - **Inference:** Processing input through an AI model to produce an output.
@@ -21,10 +23,13 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 - **Long-Term Memory:** User-approved information retained for use in later conversations or tasks.
 - **MCP (Model Context Protocol):** A protocol for connecting AI applications to external tools and data sources.
 - **Memory Synchronization:** The process of securely reconciling authorized local memory changes with the cloud store.
+- **Mock Provider:** The built-in adapter that streams synthetic responses for development and tests.
+- **Model Capability Registry:** The API catalog of model IDs, execution targets, streaming support, limits, and maximum cost.
 - **On-Device Inference:** AI processing performed locally on the Android device.
 - **Provider Adapter:** A replaceable implementation that connects Avenelle to an AI, speech, or voice provider.
 - **Rate Limit:** An authentication attempt budget per client address and account email in a one-minute window shared across API instances.
 - **Real-Time Voice:** An explicitly initiated, bidirectional conversational audio session.
+- **Routing Policy:** The rules that govern execution targets, cloud permission, capability compatibility, and allowed spend.
 - **SSE (Server-Sent Events):** An HTTP streaming mechanism for delivering incremental server-to-client events, such as text deltas.
 - **Tenant Isolation:** The security boundary that prevents one user's data from being accessed by another user.
 - **TTS (Text-to-Speech):** Conversion of text into spoken audio.

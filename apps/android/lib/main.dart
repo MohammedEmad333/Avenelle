@@ -1,64 +1,707 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
-void main() {
-  runApp(const AvenelleApp());
-}
+import 'chat_api.dart';
+import 'strings.dart';
 
-class AvenelleApp extends StatelessWidget {
-  const AvenelleApp({super.key});
+const _violet = Color(0xFFBCA6FF);
+const _teal = Color(0xFF76DEC9);
+const _background = Color(0xFF111019);
+
+void main() => runApp(const AvenelleApp());
+
+class AvenelleApp extends StatefulWidget {
+  const AvenelleApp({super.key, this.api});
+  final ChatApi? api;
 
   @override
-  Widget build(BuildContext context) {
-    const seed = Color(0xFF8B6BCB);
+  State<AvenelleApp> createState() => _AvenelleAppState();
+}
 
-    return MaterialApp(
-      title: 'Avenelle',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: seed,
-          brightness: Brightness.dark,
-        ),
-        scaffoldBackgroundColor: const Color(0xFF111019),
-        useMaterial3: true,
+class _AvenelleAppState extends State<AvenelleApp> {
+  late final ChatApi _api = widget.api ?? HttpChatApi.fromEnvironment();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _message = TextEditingController();
+  final _conversations = <Conversation>[];
+  final _messages = <ChatMessage>[];
+  Conversation? _selected;
+  bool _arabic = false;
+  bool _signedIn = false;
+  bool _register = false;
+  bool _loading = false;
+  bool _moreMessages = false;
+  bool _moreChats = false;
+  bool _stopping = false;
+  int _sessionVersion = 0;
+  String _tone = 'balanced';
+  String? _notice;
+  String? _error;
+  String? _turn;
+  String? _pending;
+  String _delta = '';
+
+  String tr(String key) => label(key, _arabic);
+  bool get _busy => _loading || _turn != null;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    _message.dispose();
+    super.dispose();
+  }
+
+  void _showError(Object failure) {
+    final code = failure is ApiFailure ? failure.code : 'server';
+    if (code == 'session') _clearSession();
+    setState(() => _error = code);
+  }
+
+  void _clearSession() {
+    _sessionVersion++;
+    _password.clear();
+    _message.clear();
+    setState(() {
+      _signedIn = false;
+      _register = false;
+      _selected = null;
+      _loading = false;
+      _turn = null;
+      _pending = null;
+      _delta = '';
+      _stopping = false;
+      _moreChats = false;
+      _moreMessages = false;
+      _conversations.clear();
+      _messages.clear();
+    });
+  }
+
+  Future<void> _authenticate() async {
+    final email = _email.text.trim();
+    final password = _password.text;
+    if (email.isEmpty ||
+        password.runes.length < 15 ||
+        password.runes.length > 128) {
+      setState(() => _error = 'invalid');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _notice = _error = null;
+    });
+    try {
+      await _api.authenticate(email, password, register: _register);
+      if (!mounted) return;
+      _password.clear();
+      if (_register) {
+        setState(() {
+          _register = false;
+          _notice = 'registered';
+        });
+      } else {
+        setState(() => _signedIn = true);
+        await _reloadConversations();
+      }
+    } catch (failure) {
+      if (mounted) _showError(failure);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _reloadConversations({bool append = false}) async {
+    final version = _sessionVersion;
+    final page = await _api.conversations(
+      offset: append ? _conversations.length : 0,
+    );
+    if (!mounted || version != _sessionVersion) return;
+    setState(() {
+      if (!append) _conversations.clear();
+      _conversations.addAll(
+        page.where((chat) => !_conversations.any((item) => item.id == chat.id)),
+      );
+      _moreChats = page.length == 50;
+    });
+  }
+
+  Future<void> _loadHistory(Conversation chat, {bool append = false}) async {
+    final version = _sessionVersion;
+    final page = await _api.history(
+      chat.id,
+      before: append ? _messages.first.id : null,
+    );
+    if (!mounted || version != _sessionVersion || _selected?.id != chat.id) {
+      return;
+    }
+    setState(() {
+      if (!append) _messages.clear();
+      _messages.insertAll(0, page);
+      _moreMessages = page.length == 50;
+    });
+  }
+
+  Future<void> _run(Future<void> Function() action) async {
+    if (_busy) return;
+    final version = _sessionVersion;
+    setState(() {
+      _loading = true;
+      _notice = _error = null;
+    });
+    try {
+      await action();
+    } catch (failure) {
+      if (mounted && version == _sessionVersion) _showError(failure);
+    } finally {
+      if (mounted && version == _sessionVersion) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  Future<Conversation> _create() async {
+    final version = _sessionVersion;
+    final chat = await _api.create(tr('new'));
+    if (mounted && _signedIn && version == _sessionVersion) {
+      setState(() {
+        _selected = chat;
+        _messages.clear();
+        _moreMessages = false;
+        _conversations.insert(0, chat);
+      });
+    }
+    return chat;
+  }
+
+  void _select(Conversation chat) {
+    _run(() async {
+      setState(() {
+        _selected = chat;
+        _messages.clear();
+        _moreMessages = false;
+      });
+      await _loadHistory(chat);
+    });
+  }
+
+  Future<void> _send() async {
+    final text = _message.text.trim();
+    if (_busy || text.isEmpty) return;
+    final version = _sessionVersion;
+    final id = generationId();
+    var started = false;
+    _message.clear();
+    setState(() {
+      _turn = id;
+      _pending = text;
+      _delta = '';
+      _notice = _error = null;
+    });
+    try {
+      final chat = _selected ?? await _create();
+      if (!mounted || version != _sessionVersion || _turn != id) return;
+      await for (final event in _api.generate(chat.id, id, text, _tone)) {
+        if (!mounted || version != _sessionVersion || _turn != id) break;
+        if (event.kind == 'started') started = true;
+        if (event.kind == 'delta' && !_stopping) {
+          setState(() => _delta += event.value);
+        }
+        if (event.kind == 'done' && event.value == 'cancelled') {
+          setState(() => _notice = 'stopped');
+        }
+      }
+    } catch (failure) {
+      if (mounted && version == _sessionVersion && _turn == id && !_stopping) {
+        if (!started && _message.text.isEmpty) _message.text = text;
+        _showError(failure);
+      }
+    } finally {
+      if (mounted && version == _sessionVersion && _turn == id && !_stopping) {
+        await _finish(chat: _selected, version: version, id: id);
+      }
+    }
+  }
+
+  Future<void> _finish({
+    required Conversation? chat,
+    required int version,
+    required String id,
+  }) async {
+    setState(() {
+      _stopping = true;
+      _pending = null;
+      _delta = '';
+    });
+    try {
+      if (chat != null) await _loadHistory(chat);
+      if (mounted && version == _sessionVersion) await _reloadConversations();
+    } catch (failure) {
+      if (mounted && version == _sessionVersion && _error == null) {
+        _showError(failure);
+      }
+    } finally {
+      if (mounted && version == _sessionVersion && _turn == id) {
+        setState(() {
+          _turn = null;
+          _stopping = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _stop() async {
+    final id = _turn;
+    final chat = _selected;
+    if (id == null || _stopping) return;
+    final version = _sessionVersion;
+    setState(() => _stopping = true);
+    try {
+      if (chat != null) await _api.stop(chat.id, id);
+      if (mounted && version == _sessionVersion) {
+        setState(() => _notice = 'stopped');
+      }
+    } catch (failure) {
+      if (mounted && version == _sessionVersion) _showError(failure);
+    } finally {
+      if (mounted && version == _sessionVersion && _turn == id) {
+        await _finish(chat: chat, version: version, id: id);
+      }
+    }
+  }
+
+  Future<void> _signOut() async {
+    final version = _sessionVersion;
+    _clearSession();
+    setState(() {
+      _error = _notice = null;
+      _loading = true;
+    });
+    try {
+      await _api.logout();
+    } on Object {
+      if (mounted && _sessionVersion == version + 1) {
+        setState(() => _notice = 'localSignOut');
+      }
+    } finally {
+      if (mounted && _sessionVersion == version + 1) {
+        setState(() => _loading = false);
+      }
+    }
+  }
+
+  void _openSettings(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, updateSheet) {
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    tr('settings'),
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  const SizedBox(height: 18),
+                  Text(tr('language')),
+                  Wrap(
+                    spacing: 10,
+                    children: [
+                      for (final (name, arabic) in [
+                        ('English', false),
+                        ('العربية', true),
+                      ])
+                        ChoiceChip(
+                          label: Text(name),
+                          selected: _arabic == arabic,
+                          onSelected: (_) {
+                            setState(() => _arabic = arabic);
+                            Navigator.pop(sheetContext);
+                          },
+                        ),
+                    ],
+                  ),
+                  if (_signedIn) ...[
+                    const SizedBox(height: 16),
+                    Text(tr('tone')),
+                    Wrap(
+                      spacing: 10,
+                      children: [
+                        for (final tone in ['balanced', 'warm', 'concise'])
+                          ChoiceChip(
+                            label: Text(tr(tone)),
+                            selected: _tone == tone,
+                            onSelected: (_) {
+                              setState(() => _tone = tone);
+                              updateSheet(() {});
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        unawaited(_signOut());
+                      },
+                      icon: const Icon(Icons.logout),
+                      label: Text(tr('signOut')),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        },
       ),
-      supportedLocales: const [Locale('en'), Locale('ar')],
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      home: const AvenelleHomePage(),
     );
   }
-}
 
-class AvenelleHomePage extends StatelessWidget {
-  const AvenelleHomePage({super.key});
+  Widget _settingsButton(BuildContext context) => IconButton(
+    tooltip: tr('settings'),
+    onPressed: () => _openSettings(context),
+    icon: const Icon(Icons.tune),
+  );
 
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Avenelle'), centerTitle: true),
-      body: Center(
-        child: Padding(
+  Widget _feedback({VoidCallback? retry}) {
+    final message = _error ?? _notice;
+    if (message == null) return const SizedBox.shrink();
+    return Semantics(
+      liveRegion: true,
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              tr(message),
+              style: TextStyle(color: _error == null ? _teal : _violet),
+            ),
+          ),
+          if (_error != null && retry != null)
+            TextButton(onPressed: retry, child: Text(tr('retry'))),
+        ],
+      ),
+    );
+  }
+
+  Widget _auth(BuildContext context) => Scaffold(
+    appBar: AppBar(actions: [_settingsButton(context)]),
+    body: SafeArea(
+      child: Center(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.auto_awesome, size: 64),
-              const SizedBox(height: 20),
-              Text(
-                'Your AI. Your world. Your companion.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.headlineSmall,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: AutofillGroup(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Icon(Icons.auto_awesome, size: 42, color: _violet),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Avenelle',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.displaySmall,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(tr('tagline'), textAlign: TextAlign.center),
+                  const SizedBox(height: 36),
+                  TextField(
+                    key: const Key('email'),
+                    controller: _email,
+                    enabled: !_loading,
+                    keyboardType: TextInputType.emailAddress,
+                    autofillHints: const [AutofillHints.email],
+                    decoration: InputDecoration(labelText: tr('email')),
+                  ),
+                  const SizedBox(height: 14),
+                  TextField(
+                    key: const Key('password'),
+                    controller: _password,
+                    enabled: !_loading,
+                    obscureText: true,
+                    autocorrect: false,
+                    enableSuggestions: false,
+                    autofillHints: [
+                      _register
+                          ? AutofillHints.newPassword
+                          : AutofillHints.password,
+                    ],
+                    onSubmitted: (_) => _loading ? null : _authenticate(),
+                    decoration: InputDecoration(
+                      labelText: tr('password'),
+                      helperText: _register ? tr('passwordHint') : null,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  _feedback(),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    key: const Key('authenticate'),
+                    onPressed: _loading ? null : _authenticate,
+                    child: Text(tr(_register ? 'register' : 'signIn')),
+                  ),
+                  TextButton(
+                    onPressed: _loading
+                        ? null
+                        : () => setState(() {
+                            _register = !_register;
+                            _notice = _error = null;
+                            _password.clear();
+                          }),
+                    child: Text(tr(_register ? 'signIn' : 'register')),
+                  ),
+                  if (_loading) const LinearProgressIndicator(),
+                ],
               ),
-              const SizedBox(height: 12),
-              Text(
-                'Your personal AI companion is being built.',
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _drawer(BuildContext context) => Drawer(
+    child: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(14),
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              tr('history'),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ),
+          FilledButton.tonalIcon(
+            onPressed: _busy
+                ? null
+                : () {
+                    Navigator.pop(context);
+                    _run(() async {
+                      await _create();
+                    });
+                  },
+            icon: const Icon(Icons.add),
+            label: Text(tr('new')),
+          ),
+          if (_conversations.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(12),
+              child: Text(tr('emptyHistory')),
+            ),
+          for (final chat in _conversations)
+            ListTile(
+              leading: const Icon(Icons.chat_bubble_outline),
+              selected: _selected?.id == chat.id,
+              enabled: !_busy,
+              title: Text(chat.title),
+              onTap: () {
+                Navigator.pop(context);
+                _select(chat);
+              },
+            ),
+          if (_moreChats)
+            TextButton(
+              onPressed: _busy
+                  ? null
+                  : () => _run(() => _reloadConversations(append: true)),
+              child: Text(tr('more')),
+            ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _bubble(String role, String text) {
+    final user = role == 'user';
+    return Align(
+      alignment: user
+          ? AlignmentDirectional.centerEnd
+          : AlignmentDirectional.centerStart,
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 600),
+        margin: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: user ? const Color(0xFF302448) : const Color(0xFF1C252A),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              user ? tr('you') : 'Avenelle',
+              style: TextStyle(color: user ? _violet : _teal),
+            ),
+            const SizedBox(height: 5),
+            SelectableText(text),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chat(BuildContext context) {
+    final rows = [
+      for (final item in _messages) _bubble(item.role, item.text),
+      if (_pending != null) _bubble('user', _pending!),
+      if (_pending != null)
+        _bubble('assistant', _delta.isEmpty ? tr('thinking') : _delta),
+    ];
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_selected?.title ?? 'Avenelle'),
+        actions: [_settingsButton(context)],
+      ),
+      drawer: _drawer(context),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 820),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListTile(
+                    dense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    tileColor: const Color(0xFF1C252A),
+                    leading: const Icon(Icons.science_outlined, color: _teal),
+                    title: Text(
+                      tr('mock'),
+                      style: const TextStyle(color: _teal),
+                    ),
+                    subtitle: Text(tr('mockDetail')),
+                  ),
+                  if (_loading) const LinearProgressIndicator(),
+                  Expanded(
+                    child: rows.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.auto_awesome,
+                                  size: 36,
+                                  color: _violet,
+                                ),
+                                const SizedBox(height: 12),
+                                Text(
+                                  tr('welcome'),
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.all(6),
+                                  child: Text(tr('welcomeDetail')),
+                                ),
+                              ],
+                            ),
+                          )
+                        : ListView(
+                            reverse: true,
+                            padding: const EdgeInsets.symmetric(vertical: 10),
+                            children: [
+                              ...rows.reversed,
+                              if (_moreMessages)
+                                TextButton(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _run(
+                                          () => _loadHistory(
+                                            _selected!,
+                                            append: true,
+                                          ),
+                                        ),
+                                  child: Text(tr('more')),
+                                ),
+                            ],
+                          ),
+                  ),
+                  _feedback(
+                    retry: _busy
+                        ? null
+                        : () => _run(() async {
+                            final chat = _selected;
+                            if (chat != null) await _loadHistory(chat);
+                            await _reloadConversations();
+                          }),
+                  ),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          key: const Key('composer'),
+                          controller: _message,
+                          minLines: 1,
+                          maxLines: 4,
+                          maxLength: 4000,
+                          decoration: InputDecoration(
+                            hintText: tr('message'),
+                            counterText: '',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (_turn != null)
+                        IconButton.filledTonal(
+                          tooltip: tr('stop'),
+                          onPressed: _stopping ? null : _stop,
+                          icon: const Icon(Icons.stop),
+                        )
+                      else
+                        IconButton.filled(
+                          tooltip: tr('send'),
+                          onPressed: _busy ? null : _send,
+                          icon: const Icon(Icons.arrow_upward),
+                        ),
+                    ],
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Avenelle',
+    debugShowCheckedModeBanner: false,
+    locale: Locale(_arabic ? 'ar' : 'en'),
+    supportedLocales: const [Locale('en'), Locale('ar')],
+    localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: _violet,
+        brightness: Brightness.dark,
+        primary: _violet,
+        secondary: _teal,
+      ),
+      scaffoldBackgroundColor: _background,
+      inputDecorationTheme: const InputDecorationTheme(
+        filled: true,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(18)),
+        ),
+      ),
+      useMaterial3: true,
+    ),
+    home: Builder(
+      builder: (context) => _signedIn ? _chat(context) : _auth(context),
+    ),
+  );
 }

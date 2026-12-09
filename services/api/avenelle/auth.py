@@ -136,8 +136,13 @@ session_responses = {
 }
 
 
-@router.post("/register", status_code=204, responses=credential_responses)
+@router.post(
+    "/register", status_code=204,
+    responses={**credential_responses, 403: {"model": ErrorResponse, "description": "Registration disabled"}},
+)
 def register(data: Credentials, request: Request) -> Response:
+    if not request.app.state.settings.registration_enabled:
+        raise HTTPException(403, "Registration disabled")
     throttle(request, "register", data.email, ip_limit=10, email_limit=5)
     password_hash = password_hasher.hash(data.password.get_secret_value())
     with request.app.state.engine.begin() as connection:

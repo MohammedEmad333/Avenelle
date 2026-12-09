@@ -44,7 +44,7 @@ jobs:
             services/api/requirements-dev.txt
       - run: python -m pip install -r requirements-dev.txt
       - run: ruff check .
-      - name: Test migrations, authentication, tenant isolation and API contract
+      - name: Test migrations, authentication, streaming, tenant isolation and API contract
         env:
           AVENELLE_TEST_DATABASE_URL: postgresql+psycopg://avenelle_test:postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/avenelle_test
         run: PYTHONPATH=. pytest -q
@@ -63,7 +63,7 @@ jobs:
         with:
           flutter-version: '3.50.1'
           channel: stable
-      - run: flutter pub get
+      - run: flutter pub get --enforce-lockfile
       - name: Audit resolved Dart dependencies
         run: |
           dart pub outdated --json --show-all > "$RUNNER_TEMP/avenelle-pub.json"

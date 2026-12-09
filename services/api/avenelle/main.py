@@ -10,8 +10,11 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError, TimeoutError
 
 from avenelle.auth import password_hasher, router
+from avenelle.chat import router as chat_router
+from avenelle.chat_schema import conversations, generations, messages
 from avenelle.config import Settings
 from avenelle.database import make_engine
+from avenelle.inference import MockProvider, Registry
 from avenelle.schema import accounts, rate_limits, sessions
 
 logger = logging.getLogger(__name__)
@@ -24,6 +27,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.dummy_password_hash = password_hasher.hash(token_urlsafe(32))
     engine = make_engine(settings.database)
     app.state.engine = engine
+    app.state.models = Registry([MockProvider()])
     try:
         yield
     finally:
@@ -32,11 +36,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Avenelle API",
-    version="0.2.0",
+    version="0.3.0",
     description="Independent backend for the Avenelle Android companion.",
     lifespan=lifespan,
 )
 app.include_router(router)
+app.include_router(chat_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -55,7 +60,7 @@ async def handle_errors(request: Request, call_next: Callable[[Request], Awaitab
         logger.error("Unhandled request failure")
         response = JSONResponse({"detail": "Internal server error"}, status_code=500)
 
-    if request.scope["path"].startswith("/v1/auth/"):
+    if request.scope["path"].startswith(("/v1/auth/", "/v1/chat/")):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -76,8 +81,8 @@ def ready(request: Request, response: Response) -> dict[str, str]:
     try:
         with request.app.state.engine.connect() as connection:
             revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
-            if revision == "0001_accounts_sessions":
-                for table in (accounts, sessions, rate_limits):
+            if revision == "0002_chat":
+                for table in (accounts, sessions, rate_limits, conversations, messages, generations):
                     connection.execute(select(table).limit(0))
                 return {"status": "ready"}
     except SQLAlchemyError:
