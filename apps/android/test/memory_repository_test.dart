@@ -205,4 +205,29 @@ void main() {
     expect(find.text('معلومة خاصة'), findsOneWidget);
     expect(repo.visible.single.cloud, isFalse);
   });
+  testWidgets(
+    'English settings leave cloud sync off after enabling device memory',
+    (tester) async {
+      final repository = MemoryRepository(
+        'alice',
+        TestStorage(),
+        TestMemoryCloud(),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: MemoryScreen(repository: repository, arabic: false)),
+      );
+      await tester.pumpAndSettle();
+      final local = find.widgetWithText(SwitchListTile, 'Enable memory');
+      final cloud = find.widgetWithText(
+        SwitchListTile,
+        'Sync selected memories',
+      );
+      expect(tester.widget<SwitchListTile>(local).value, isFalse);
+      expect(tester.widget<SwitchListTile>(cloud).value, isFalse);
+      await tester.tap(local);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SwitchListTile>(local).value, isTrue);
+      expect(tester.widget<SwitchListTile>(cloud).value, isFalse);
+    },
+  );
 }

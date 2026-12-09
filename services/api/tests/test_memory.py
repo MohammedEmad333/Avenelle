@@ -2,6 +2,8 @@ from datetime import timedelta
 from secrets import token_bytes
 from uuid import uuid4
 
+import pytest
+from cryptography.exceptions import InvalidTag
 from sqlalchemy import func, select, update
 from test_chat import StubProvider, account, create
 
@@ -40,8 +42,10 @@ def test_memory_opt_ins_encryption_ownership_and_export(client, monkeypatch):
     assert saved.headers["cache-control"] == "no-store"
     item = saved.json()
     with app.state.engine.connect() as connection:
-        cipher = connection.scalar(select(memories.c.ciphertext))
-    assert item["content"].encode() not in cipher
+        sealed = connection.execute(select(memories)).mappings().one()
+    assert item["content"].encode() not in sealed["ciphertext"]
+    with pytest.raises(InvalidTag):
+        app.state.memory_vault.open(uuid4(), sealed)
     assert not client.get(BASE, headers=bob).json()
     path = f"{BASE}/{item['id']}"
     assert client.patch(path, headers=bob, json=value() | {"revision": item["revision"]}).status_code == 409
