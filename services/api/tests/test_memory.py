@@ -138,3 +138,9 @@ def test_sync_replay_conflicts_and_tombstones(client, monkeypatch):
     assert cleared["epoch"] != epoch and cleared["cursor"] == 0
     assert sync(operation=op).status_code == 409
     assert sync(epoch=cleared["epoch"]).json()["changes"] == []
+
+
+def test_memory_rejects_oversized_bodies_before_parsing(client):
+    response = client.post(BASE, content=b"x" * 17000, headers={"Content-Type": "application/json"})
+    assert response.status_code == 413
+    assert response.headers["cache-control"] == "no-store"

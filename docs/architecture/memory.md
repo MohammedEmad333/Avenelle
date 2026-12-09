@@ -17,7 +17,7 @@ The first categories are communication, interests, project, learning, user facts
 
 Android saves the record and pending operation together in an atomic encrypted snapshot before sending. The cloud protocol accepts one optional operation and returns up to 100 changes in increasing account revision order. A successful retry with the same operation ID and body has no second effect, including when the first response was lost. An existing operation ID with another body fails. Stop after a conflict, preserve an edited draft as device-only where possible, and reread the authoritative cloud copy. An older clear epoch is rejected and its queued changes are discarded. The app only syncs from explicit controls. It does not schedule background uploads.
 
-Epochs reset only on destructive cloud clear. Within an epoch, item and change revisions increase monotonically. Individual delete retains metadata and rejects reuse of the stable ID. The account caps active cloud records at 100, item identities at 1,000 and operation IDs at 5,000 per epoch. One operation holds at most 300 characters of text. Proposed content initially expires after seven days. User records default to 90 days and the API allows one to 365 days.
+Epochs reset only on destructive cloud clear. Within an epoch, item and change revisions increase monotonically. Individual delete retains metadata and rejects reuse of the stable ID. The account caps active cloud records at 100, item identities at 1,000 and operation IDs at 5,000 per epoch. A mutation request is limited to 16 KiB before JSON parsing, and one operation holds at most 300 characters of text. Proposed content initially expires after seven days. User records default to 90 days and the API allows one to 365 days.
 
 ## Retrieval
 

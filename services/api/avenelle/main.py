@@ -17,6 +17,7 @@ from avenelle.config import Settings
 from avenelle.database import make_engine
 from avenelle.inference import MockProvider, Registry
 from avenelle.memory import router as memory_router
+from avenelle.memory_body import MemoryBodyLimit
 from avenelle.memory_schema import memories, memory_operations, memory_settings
 from avenelle.memory_store import MemoryVault, MockProposalEngine
 from avenelle.provider_credentials import CredentialVault
@@ -55,6 +56,7 @@ app.include_router(chat_router)
 app.include_router(provider_router)
 app.include_router(voice_router)
 app.include_router(memory_router)
+app.add_middleware(MemoryBodyLimit)
 
 
 @app.exception_handler(RequestValidationError)
