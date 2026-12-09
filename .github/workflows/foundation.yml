@@ -6,6 +6,7 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   api:
@@ -35,8 +36,9 @@ jobs:
         with:
           flutter-version: '3.50.1'
           channel: stable
-      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter pub get
+      - run: dart format --output=show lib test
+      - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
       - run: flutter test
       - run: flutter build apk --debug
