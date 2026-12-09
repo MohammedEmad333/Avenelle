@@ -26,3 +26,7 @@ Use the [Android device validation checklist](../testing/android-voice-validatio
 ## Extension
 
 A future bidirectional transport can supply new recognition, synthesis, and capability implementations. It will need a separate consent and transport review, streaming audio and interruption contracts, and a retention policy. The current Android bridge and controller own foreground turn-taking. See [ADR 0004](../adr/0004-android-voice-lifecycle.md).
+
+## Voice and cloud text
+
+On-device recognition and synthesis retain their own capability checks. The composer submits reviewed text through the chat API. This milestone keeps the text backend mock-only. See [provider architecture](providers.md) for cloud privacy and eligibility controls.

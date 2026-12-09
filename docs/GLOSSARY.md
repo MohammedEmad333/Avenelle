@@ -50,3 +50,11 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 - Distinguish push-to-talk from real-time voice sessions.
 - Do not describe a proposed or unverified capability as implemented.
 - Update this glossary when new domain concepts, entities, or important technical terms are introduced.
+
+## Provider integration
+
+- **Credential revision** — An opaque record version that changes when an account replaces its provider key. Eligibility is bound to this value.
+- **Eligibility evidence** — Time-limited proof of account, model, operation, price and privacy eligibility.
+- **Provider catalog** — Model identifiers and capability metadata reported by a vendor.
+- **Zero-data retention (ZDR)** — An upstream provider policy governing retention of submitted content.
+- **Zero spending** — Avenelle's requirement that an operation be authorized only when all applicable costs are verified as zero.
