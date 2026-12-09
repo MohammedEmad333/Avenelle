@@ -1,0 +1,26 @@
+# Architecture Decision Records
+
+This directory stores Avenelle's architectural decision history.
+
+Accepted decisions are historical records. Do not silently rewrite an accepted decision. Create a new sequential ADR and mark the previous ADR as Superseded when a material decision changes.
+
+| ADR | Decision | Status |
+|---|---|---|
+| [0001](0001-android-first-hybrid-architecture.md) | Android-first hybrid AI architecture | Proposed |
+
+## Status definitions
+
+- **Proposed:** Under review; not yet accepted.
+- **Accepted:** Approved and adopted.
+- **Deprecated:** No longer recommended.
+- **Superseded:** Replaced by a newer ADR.
+
+## Rules
+
+1. Use sequential four-digit numbers.
+2. Use descriptive lowercase filenames.
+3. Record significant architectural decisions, not trivial implementation details.
+4. Include context, decision, rationale, alternatives, consequences, and risks.
+5. Link related ADRs and implementation documentation.
+6. Update this index whenever an ADR is added or its status changes.
+7. Never rewrite accepted decision history to conceal a change.
