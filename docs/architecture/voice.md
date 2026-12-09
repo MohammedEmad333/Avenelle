@@ -15,7 +15,7 @@ Flutter's `SpeechRecognition`, `SpeechSynthesis`, and `VoiceDiscovery` interface
 | Preferences | Arabic and English, device voice selection, automatic playback defaulting to off, and rate and pitch from 0.5 to 1.5. Voice preferences live in memory for the signed-in app session. |
 | Connectivity | Supported installed speech packs can recognize or synthesize speech without network access. The chat API still requires connectivity. Service-reported network errors have a separate UI state. |
 
-Recognition starts only through the microphone control. Automatic playback reads a completed assistant reply. The app uses the selected installed voice for both automatic and individual playback. If a language pack is absent, the user can continue typing and manage speech packs in Android settings. Audio quality, responsiveness, language dialect coverage, and available fonts or voices vary by OS image, speech service and engine. No per-device quality or latency benchmark has been established.
+Recognition starts only through the microphone control. Cancel stays available while listening and discards the transcript while preserving the typed draft. If the app goes into the background during a microphone permission request, the user must tap the microphone again after returning. Automatic playback reads a completed assistant reply. The app uses the selected installed voice for both automatic and individual playback. If a language pack is absent, the user can continue typing and manage speech packs in Android settings. Audio quality, responsiveness, language dialect coverage, and available fonts or voices vary by OS image, speech service and engine. No per-device quality or latency benchmark has been established.
 
 ## Verification
 

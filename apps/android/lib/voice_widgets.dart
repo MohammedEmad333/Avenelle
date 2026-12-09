@@ -57,8 +57,7 @@ class VoiceStatus extends StatelessWidget {
                 ],
               ),
             ),
-            if (voice.active &&
-                !{VoicePhase.listening, VoicePhase.speaking}.contains(phase))
+            if (voice.recognizing)
               IconButton(
                 tooltip: label('voiceCancel', arabic),
                 onPressed: voice.cancel,

@@ -56,6 +56,53 @@ void main() {
     expect(voice.starts, 0);
   });
 
+  testWidgets('cancel while listening discards speech and keeps the draft', (
+    tester,
+  ) async {
+    final voice = FakeVoice();
+    await tester.pumpWidget(
+      AvenelleApp(api: TestChatApi(), voiceServices: voice.ports),
+    );
+    await enterCredentials(tester);
+    final composer = find.byKey(const Key('composer'));
+    await tester.enterText(composer, 'Typed draft');
+    await tester.tap(find.byTooltip('Start microphone'));
+    await tester.pump();
+    voice.emit(VoiceEventType.partial, 'Discard this');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Cancel voice session'));
+    await tester.pumpAndSettle();
+    voice.emit(VoiceEventType.finalText, 'Stale response');
+    await tester.pump();
+    expect(voice.cancels, 1);
+    expect(voice.finishes, 0);
+    expect(find.text('Discard this'), findsNothing);
+    expect(tester.widget<TextField>(composer).controller!.text, 'Typed draft');
+  });
+
+  testWidgets('returning from the background invalidates pending mic consent', (
+    tester,
+  ) async {
+    final permission = Completer<bool>();
+    final voice = FakeVoice()..deferredPermission = permission;
+    await tester.pumpWidget(
+      AvenelleApp(api: TestChatApi(), voiceServices: voice.ports),
+    );
+    await enterCredentials(tester);
+    await tester.tap(find.byTooltip('Start microphone'));
+    await tester.pump();
+    expect(voice.permissionRequests, 1);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    expect(voice.cancels, 0);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    permission.complete(true);
+    await tester.pumpAndSettle();
+    expect(voice.starts, 0);
+    expect(voice.cancels, 1);
+  });
+
   testWidgets(
     'background, navigation, and sign-out release microphone capture',
     (tester) async {
