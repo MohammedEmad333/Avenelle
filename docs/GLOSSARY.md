@@ -2,6 +2,8 @@
 
 Project terminology is listed alphabetically. Keep definitions concise and use the same terms consistently in code, APIs, UI, and documentation.
 
+- **FastAPI:** The Python web framework used for Avenelle's independent backend.
+- **Health Check:** A lightweight API endpoint that reports process liveness or service readiness.
 - **Action Engine:** The controlled subsystem that validates, authorizes, and executes supported Android or backend actions.
 - **AI Brain:** The orchestration layer responsible for conversation context, reasoning requests, planning, and tool selection. It is not an individual model.
 - **Android Companion:** Avenelle's primary Android application.
