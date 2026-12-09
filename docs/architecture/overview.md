@@ -47,7 +47,7 @@ The backend must not trust model-generated tool arguments or client-supplied own
 
 ### Durable storage
 
-PostgreSQL is the authoritative store for accounts and access sessions. Conversations, messages, and synchronized memory will use dedicated tables when their APIs are implemented.
+PostgreSQL is the authoritative store for accounts and access sessions. Conversations, messages, and generation accounting use dedicated tables. Synchronized memory remains a separate roadmap item.
 
 PostgreSQL also coordinates authentication rate limits across API instances. Redis remains an option for later transient coordination. See [ADR 0002](../adr/0002-postgresql-authentication.md) for session storage, migration ownership, and trade-offs.
 
@@ -56,6 +56,14 @@ PostgreSQL also coordinates authentication rate limits across API instances. Red
 Alembic controls schema upgrades and downgrades. The API validates environment configuration at startup and uses a bounded PostgreSQL connection pool. The liveness probe checks the API process. The readiness probe connects to PostgreSQL and checks the expected Alembic revision and authentication tables.
 
 Registration stores an Argon2id password hash. Login creates an opaque access token and persists only its SHA-256 digest. Authenticated routes resolve the account from the session, and logout removes the session presented by the caller. The checked-in [OpenAPI contract](../../packages/contracts/openapi.json) is compared with the live FastAPI schema in CI.
+
+### Chat and inference
+
+The chat API authenticates every request and scopes conversations, messages, cancellations, and usage to the account resolved from the session. It persists each submitted user message and stores the assistant message atomically when generation completes. History offers a cursor by message ID. The API supplies the adapter with up to 20 messages and a 12,000-character context budget for the mock model.
+
+The model capability registry associates each adapter with an execution target, a text streaming capability, context and response limits, and a maximum cost. Cloud permission and the zero-spending policy are evaluated before inference. Avenelle registers the local mock adapter for this milestone. The cloud and device routing contract is defined for a future integration. See [ADR 0003](../adr/0003-provider-streaming-architecture.md).
+
+The Android client opens a POST response streamed as SSE and can cancel through a separate authenticated request. It displays assistant output as plain text. It keeps the short-lived access credential in memory and prompts for sign-in when it expires.
 
 ## 3. Hybrid AI architecture
 

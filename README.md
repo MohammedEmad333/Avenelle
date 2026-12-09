@@ -49,7 +49,7 @@ Technology selections remain subject to implementation validation and the releva
 
 ## Development status
 
-Early development. The Android shell and FastAPI backend include PostgreSQL-backed registration, login, session revocation, and account-scoped identity. AI inference, voice, memory, and Android actions are roadmap items.
+Early development. The Android app supports English and Arabic sign-in, conversation history, and streaming chat with the built-in mock adapter. The independent FastAPI backend persists conversations, short-lived sessions, and generation usage in PostgreSQL. Real inference providers, voice, memory, and Android actions are roadmap items.
 
 No production deployment, paid service activation, or public release is authorized by this status.
 
@@ -61,12 +61,15 @@ Use Flutter 3.50.1 and an Android SDK. The debug application ID is `com.mohammed
 
 ```sh
 cd apps/android
-flutter pub get
+flutter pub get --enforce-lockfile
 dart format --output=none --set-exit-if-changed lib test
 flutter analyze
 flutter test
 flutter build apk --debug
+flutter run --dart-define=AVENELLE_API_URL=http://10.0.2.2:8000
 ```
+
+Start the development backend first. The Android emulator reaches the host at `10.0.2.2`. On a USB-connected device, run `adb reverse tcp:8000 tcp:8000` and use `http://127.0.0.1:8000` in the Dart define. Release builds require an HTTPS API address. Sign up with synthetic credentials in development. Settings let you change language and assistant tone for the current app run.
 
 ### Backend
 
@@ -87,6 +90,8 @@ uvicorn avenelle.main:app --no-access-log --no-proxy-headers
 `GET /health/live` reports process liveness. `GET /health/ready` returns HTTP 503 until PostgreSQL and the expected migration are available.
 
 Register through `POST /v1/auth/register`, then sign in through `POST /v1/auth/login`. Pass the returned token in `Authorization: Bearer <token>` for `GET /v1/auth/me` and `POST /v1/auth/logout`. The versioned [OpenAPI snapshot](packages/contracts/openapi.json) describes fields, statuses, and rate-limit responses.
+
+The authenticated chat API lives under `/v1/chat`. Create a conversation, then POST a message with a client-generated UUID to `/v1/chat/conversations/{conversation}/generations`. The response emits `started`, `delta`, and a terminal `done` or `error` event. Send DELETE to the generation ID to stop it. List conversations and messages to reload saved history, or read `/v1/chat/usage` for the current UTC day. The mock adapter uses zero paid services. Production configuration blocks registration pending email ownership verification and account recovery.
 
 Use a **disposable** PostgreSQL instance for integration tests. The suite applies and reverses the schema, clears test rows, and creates a temporary PostgreSQL role to exercise runtime permissions. Use the test instance administrator for this suite.
 
