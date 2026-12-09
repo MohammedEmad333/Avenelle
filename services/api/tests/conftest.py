@@ -24,6 +24,7 @@ def database_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("AVENELLE_DATABASE_URL", url)
     monkeypatch.setenv("AVENELLE_RATE_LIMIT_SECRET", token_hex(32))
     monkeypatch.delenv("AVENELLE_SESSION_TTL_SECONDS", raising=False)
+    monkeypatch.delenv("AVENELLE_PROVIDER_KEY_FILE", raising=False)
 
 
 @pytest.fixture
@@ -32,7 +33,7 @@ def client(database_env: None) -> Iterator[TestClient]:
     engine = make_engine(DatabaseSettings.from_env())
     try:
         with engine.begin() as connection:
-            connection.execute(text("TRUNCATE accounts, access_sessions, auth_rate_limits, conversations, messages, generations"))
+            connection.execute(text("TRUNCATE accounts, access_sessions, auth_rate_limits, conversations, messages, generations, provider_credentials"))
     finally:
         engine.dispose()
     with TestClient(app) as client:

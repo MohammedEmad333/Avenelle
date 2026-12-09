@@ -1,4 +1,5 @@
 from sqlalchemy import (
+    CheckConstraint,
     Column,
     DateTime,
     ForeignKey,
@@ -33,3 +34,13 @@ rate_limits = Table(
     Column("expires_at", DateTime(timezone=True), primary_key=True, index=True),
     Column("attempts", Integer, nullable=False),
 )
+
+provider_credentials = Table(
+    "provider_credentials", metadata,
+    Column("account_id", Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True),
+    Column("provider", String(16), primary_key=True),
+    Column("revision", Uuid, nullable=False),
+    Column("sealed", LargeBinary, nullable=False),
+    CheckConstraint("provider IN ('gemini', 'openrouter')", name="ck_provider_credentials_provider"),
+)
+

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'chat_api.dart';
+import 'provider_settings.dart';
 import 'strings.dart';
 import 'voice.dart';
 import 'voice_widgets.dart';
@@ -427,6 +428,8 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                     ),
                     const SizedBox(height: 12),
                     VoicePreferences(voice: _voice, arabic: _arabic),
+                    if (_api case final ProviderStatusApi providers)
+                      ProviderSettings(api: providers, arabic: _arabic),
                   ],
                 ],
               ),

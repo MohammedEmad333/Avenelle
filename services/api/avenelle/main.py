@@ -1,6 +1,7 @@
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from os import environ
 from secrets import token_urlsafe
 
 from fastapi import FastAPI, Request, Response
@@ -15,7 +16,9 @@ from avenelle.chat_schema import conversations, generations, messages
 from avenelle.config import Settings
 from avenelle.database import make_engine
 from avenelle.inference import MockProvider, Registry
-from avenelle.schema import accounts, rate_limits, sessions
+from avenelle.provider_credentials import CredentialVault
+from avenelle.provider_credentials import router as provider_router
+from avenelle.schema import accounts, provider_credentials, rate_limits, sessions
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +28,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings.from_env()
     app.state.settings = settings
     app.state.dummy_password_hash = password_hasher.hash(token_urlsafe(32))
+    app.state.credential_vault = CredentialVault.from_file(environ.get("AVENELLE_PROVIDER_KEY_FILE"))
     engine = make_engine(settings.database)
     app.state.engine = engine
     app.state.models = Registry([MockProvider()])
@@ -36,12 +40,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Avenelle API",
-    version="0.3.0",
+    version="0.4.0",
     description="Independent backend for the Avenelle Android companion.",
     lifespan=lifespan,
 )
 app.include_router(router)
 app.include_router(chat_router)
+app.include_router(provider_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -60,7 +65,7 @@ async def handle_errors(request: Request, call_next: Callable[[Request], Awaitab
         logger.error("Unhandled request failure")
         response = JSONResponse({"detail": "Internal server error"}, status_code=500)
 
-    if request.scope["path"].startswith(("/v1/auth/", "/v1/chat/")):
+    if request.scope["path"].startswith(("/v1/auth/", "/v1/chat/", "/v1/providers")):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -81,8 +86,8 @@ def ready(request: Request, response: Response) -> dict[str, str]:
     try:
         with request.app.state.engine.connect() as connection:
             revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
-            if revision == "0002_chat":
-                for table in (accounts, sessions, rate_limits, conversations, messages, generations):
+            if revision == "0003_provider_credentials":
+                for table in (accounts, sessions, rate_limits, conversations, messages, generations, provider_credentials):
                     connection.execute(select(table).limit(0))
                 return {"status": "ready"}
     except SQLAlchemyError:

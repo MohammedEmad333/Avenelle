@@ -22,6 +22,7 @@ def test_api_operates_with_documented_runtime_role(client: TestClient, monkeypat
         connection.exec_driver_sql(f"GRANT SELECT ON alembic_version TO {role}")
         connection.exec_driver_sql(f"GRANT SELECT, INSERT, UPDATE ON conversations, generations TO {role}")
         connection.exec_driver_sql(f"GRANT SELECT, INSERT ON messages TO {role}")
+        connection.exec_driver_sql(f"GRANT SELECT, INSERT, UPDATE, DELETE ON provider_credentials TO {role}")
 
     @event.listens_for(runtime_engine, "connect")
     def adopt_runtime_role(dbapi_connection, _):

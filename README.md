@@ -111,3 +111,7 @@ PYTHONPATH=. python -c 'import json; from avenelle.main import app; print(json.d
 ```
 
 Production operators use a dedicated migration role and a restricted API runtime role. See [permissions and privacy](docs/security/permissions-and-privacy.md) for TLS, proxy trust, grants, and session policy.
+
+## Provider integration
+
+The app ships with simulated text replies. Gemini and OpenRouter adapters are under review and cloud inference is disabled. Review the [provider architecture](docs/architecture/providers.md), [credential policy](docs/security/provider-credentials.md), and [Android device checklist](docs/testing/android-voice-validation.md).

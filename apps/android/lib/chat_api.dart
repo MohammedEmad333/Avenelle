@@ -57,6 +57,40 @@ abstract interface class ChatApi {
   Future<void> stop(String conversation, String id);
 }
 
+abstract interface class ProviderStatusApi {
+  Future<List<ProviderStatus>> providers();
+}
+
+class ProviderStatus {
+  const ProviderStatus({
+    required this.id,
+    required this.target,
+    required this.textStreaming,
+    required this.model,
+    required this.eligibility,
+    required this.credentialConfigured,
+    required this.dailyRequests,
+  });
+
+  final String id;
+  final String target;
+  final bool textStreaming;
+  final String? model;
+  final String eligibility;
+  final bool credentialConfigured;
+  final int? dailyRequests;
+
+  factory ProviderStatus.fromJson(Map<String, dynamic> value) => ProviderStatus(
+    id: value['id'] as String,
+    target: value['target'] as String,
+    textStreaming: value['text_streaming'] as bool,
+    model: value['model'] as String?,
+    eligibility: value['eligibility'] as String,
+    credentialConfigured: value['credential_configured'] as bool,
+    dailyRequests: value['daily_requests'] as int?,
+  );
+}
+
 String generationId() {
   final random = Random.secure();
   final bytes = List.generate(16, (_) => random.nextInt(256));
@@ -69,7 +103,7 @@ String generationId() {
       '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
 
-class HttpChatApi implements ChatApi {
+class HttpChatApi implements ChatApi, ProviderStatusApi {
   HttpChatApi(this.endpoint);
 
   factory HttpChatApi.fromEnvironment() {
@@ -178,6 +212,14 @@ class HttpChatApi implements ChatApi {
     } finally {
       client.close(force: true);
     }
+  }
+
+  @override
+  Future<List<ProviderStatus>> providers() async {
+    final data = await _json('GET', '/v1/providers') as List<dynamic>;
+    return data
+        .map((value) => ProviderStatus.fromJson(value as Map<String, dynamic>))
+        .toList();
   }
 
   @override

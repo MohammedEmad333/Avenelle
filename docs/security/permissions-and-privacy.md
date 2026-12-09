@@ -125,3 +125,7 @@ Production deployment and public distribution require separate owner approval.
 - Treat messages and model output as untrusted text. Display responses as text and omit them from request logs. The chat API provides no execution or action tools.
 - Keep one active generation per account and cap reservations at 50 per UTC day. A cancelled or failed generation still consumes its reservation. Usage counts characters, including context and any streamed partial output available at finalization. Completed replies and submitted messages remain in owned history. Partial assistant replies stay out of durable history.
 - In addition to the authentication grants, give the runtime role `SELECT, INSERT, UPDATE` on `conversations` and `generations`, and `SELECT, INSERT` on `messages`. Apply these grants after migration 0002.
+
+## Provider credentials and cloud text
+
+The mock route is the only active inference path. Credential status omits secrets, and optional credential writes use account-owned encrypted storage. See the [provider credential policy](provider-credentials.md). Android voice remains on-device.
