@@ -66,7 +66,7 @@ jobs:
       - run: flutter pub get
       - name: Audit resolved Dart dependencies
         run: |
-          dart pub outdated --json --transitive --up-to-date > "$RUNNER_TEMP/avenelle-pub.json"
+          dart pub outdated --json --show-all > "$RUNNER_TEMP/avenelle-pub.json"
           jq -e '(.packages | type == "array") and all(.packages[]; .isCurrentAffectedByAdvisory == false)' "$RUNNER_TEMP/avenelle-pub.json"
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
