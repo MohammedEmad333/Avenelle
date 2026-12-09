@@ -146,8 +146,9 @@ class VoiceDialogue extends ChangeNotifier {
     if (lease == null ||
         conversation == null ||
         muted ||
-        phase != DialoguePhase.listening)
+        phase != DialoguePhase.listening) {
       return;
+    }
     transcript = String.fromCharCodes(text.trim().runes.take(4000));
     if (transcript.isEmpty) {
       _set(DialoguePhase.paused, failure: 'voiceNoMatch');
@@ -228,14 +229,16 @@ class VoiceDialogue extends ChangeNotifier {
     final audio = voice.phase;
     if (phase == DialoguePhase.speaking && audio == VoicePhase.idle) {
       _set(DialoguePhase.paused);
-      if (!muted)
+      if (!muted) {
         scheduleMicrotask(() {
           if (!muted && phase == DialoguePhase.paused) unawaited(resume());
         });
+      }
       return;
     }
-    if (phase != DialoguePhase.listening && phase != DialoguePhase.speaking)
+    if (phase != DialoguePhase.listening && phase != DialoguePhase.speaking) {
       return;
+    }
     switch (audio) {
       case VoicePhase.stopped:
         _set(DialoguePhase.paused, failure: 'voiceInterrupted');
@@ -277,10 +280,7 @@ class VoiceDialogue extends ChangeNotifier {
 
   Future<void> stop({bool expired = false}) async {
     final lease = _lease;
-    if (lease == null &&
-        phase != DialoguePhase.connecting &&
-        phase == DialoguePhase.stopped)
-      return;
+    if (lease == null && phase == DialoguePhase.stopped) return;
     _releasing = true;
     final turn = _cancelTurn();
     _lease = null;

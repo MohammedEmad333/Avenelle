@@ -373,7 +373,7 @@ class HttpChatApi implements ChatApi, ProviderStatusApi, VoiceDialogueApi {
           'tone': tone,
           'model': 'avenelle-mock',
           'target': 'mock',
-          if (lease != null) 'voice_session': lease,
+          'voice_session': ?lease,
         },
       );
       if (response.headers.contentType?.mimeType != 'text/event-stream') {
@@ -383,8 +383,9 @@ class HttpChatApi implements ChatApi, ProviderStatusApi, VoiceDialogueApi {
       final lines = response
           .map((chunk) {
             received += chunk.length;
-            if (received > 128 * 1024)
+            if (received > 128 * 1024) {
               throw const ApiFailure('generation_failed');
+            }
             return chunk;
           })
           .transform(utf8.decoder)

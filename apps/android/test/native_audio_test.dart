@@ -39,16 +39,19 @@ void main() {
     expect(session.offerMicrophone(frame), isTrue);
     expect(session.offerMicrophone(frame), isFalse);
     session.emit(AudioTranscription('Synthetic', isFinal: true));
-    session.emit(AudioPlayback(frame));
+    expect(session.offerPlayback(frame), isTrue);
+    expect(session.offerPlayback(frame), isFalse);
     expect(
       () => AudioTranscription('x' * 4001, isFinal: true),
       throwsFormatException,
     );
     await session.interrupt();
     expect(session.microphone.take(), isNull);
+    expect(session.takePlayback(), isNull);
     expect(session.offerMicrophone(frame), isTrue);
     await session.close();
     expect(session.microphone.take(), isNull);
+    expect(session.takePlayback(), isNull);
     expect(session.offerMicrophone(frame), isFalse);
     expect(await events, [
       isA<AudioTranscription>(),

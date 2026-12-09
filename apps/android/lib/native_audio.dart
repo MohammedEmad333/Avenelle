@@ -35,6 +35,8 @@ final class AudioFrameBuffer {
     return true;
   }
 
+  bool get isEmpty => _frames.isEmpty;
+
   AudioFrame? take() => _frames.isEmpty ? null : _frames.removeFirst();
   void clear() => _frames.clear();
 }
@@ -58,16 +60,16 @@ sealed class AudioTransportEvent {
 
 final class AudioTranscription extends AudioTransportEvent {
   AudioTranscription(this.text, {required this.isFinal}) {
-    if (text.isEmpty || text.length > 4000)
+    if (text.isEmpty || text.length > 4000) {
       throw const FormatException('Invalid transcript');
+    }
   }
   final String text;
   final bool isFinal;
 }
 
 final class AudioPlayback extends AudioTransportEvent {
-  const AudioPlayback(this.frame);
-  final AudioFrame frame;
+  const AudioPlayback();
 }
 
 final class AudioInterrupted extends AudioTransportEvent {
@@ -81,6 +83,7 @@ final class AudioTerminated extends AudioTransportEvent {
 abstract interface class RealtimeAudioSession {
   Stream<AudioTransportEvent> get events;
   bool offerMicrophone(AudioFrame frame);
+  AudioFrame? takePlayback();
   Future<void> interrupt();
   Future<void> close();
 }
@@ -93,9 +96,11 @@ abstract interface class NativeAudioProvider {
 /// Only in-process synthetic frames may enter this adapter.
 final class MockRealtimeAudioSession implements RealtimeAudioSession {
   MockRealtimeAudioSession({int capacity = 4})
-    : microphone = AudioFrameBuffer(capacity);
+    : microphone = AudioFrameBuffer(capacity),
+      _playback = AudioFrameBuffer(capacity);
 
   final AudioFrameBuffer microphone;
+  final AudioFrameBuffer _playback;
   final _events = StreamController<AudioTransportEvent>.broadcast();
   bool _closed = false;
 
@@ -104,6 +109,18 @@ final class MockRealtimeAudioSession implements RealtimeAudioSession {
 
   @override
   bool offerMicrophone(AudioFrame frame) => !_closed && microphone.offer(frame);
+
+  /// One signal per nonempty playback queue. Audio itself stays in the buffer.
+  bool offerPlayback(AudioFrame frame) {
+    if (_closed) return false;
+    final wasEmpty = _playback.isEmpty;
+    if (!_playback.offer(frame)) return false;
+    if (wasEmpty) emit(const AudioPlayback());
+    return true;
+  }
+
+  @override
+  AudioFrame? takePlayback() => _playback.take();
 
   void emit(AudioTransportEvent event) {
     if (_closed) throw StateError('Audio session ended');
@@ -114,6 +131,7 @@ final class MockRealtimeAudioSession implements RealtimeAudioSession {
   Future<void> interrupt() async {
     if (_closed) return;
     microphone.clear();
+    _playback.clear();
     emit(const AudioInterrupted());
   }
 
@@ -121,6 +139,7 @@ final class MockRealtimeAudioSession implements RealtimeAudioSession {
   Future<void> close() async {
     if (_closed) return;
     microphone.clear();
+    _playback.clear();
     emit(const AudioTerminated());
     _closed = true;
     await _events.close();
