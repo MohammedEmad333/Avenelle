@@ -21,6 +21,8 @@ Recognition starts only through the microphone control. Cancel stays available w
 
 Flutter tests inject mock speech adapters for permission denial, partial and final text, Arabic RTL, audio interruption, playback settings, lifecycle release, and UI integration. Android CI compiles the debug APK against the native APIs. Release validation also needs physical-device or audio-capable emulator checks with Arabic and English packs, permission denial, a network-disabled session, focus loss, and OEM-specific service behavior.
 
+Use the [Android device validation checklist](../testing/android-voice-validation.md) to install the verified build and record physical results.
+
 ## Extension
 
 A future bidirectional transport can supply new recognition, synthesis, and capability implementations. It will need a separate consent and transport review, streaming audio and interruption contracts, and a retention policy. The current Android bridge and controller own foreground turn-taking. See [ADR 0004](../adr/0004-android-voice-lifecycle.md).
