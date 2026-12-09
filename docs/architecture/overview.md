@@ -270,3 +270,7 @@ No production infrastructure, paid service, or external billing is enabled by th
 ## Cloud text providers
 
 The API registers the mock provider by default. Direct Gemini and OpenRouter text adapters, credential storage and provider status prepare the next milestone. Review [provider routing and eligibility](providers.md) and [ADR 0005](../adr/0005-provider-eligibility-and-credentials.md).
+
+## Conversational voice
+
+Android alternates local recognition and synthesis around the authenticated text SSE route. A bounded voice lease scopes turns to one account, login and conversation. See the [voice architecture](voice.md) and proposed [ADR 0006](../adr/0006-realtime-voice-sessions.md).

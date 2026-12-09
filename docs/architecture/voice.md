@@ -30,3 +30,24 @@ A future bidirectional transport can supply new recognition, synthesis, and capa
 ## Voice and cloud text
 
 On-device recognition and synthesis retain their own capability checks. The composer submits reviewed text through the chat API. This milestone keeps the text backend mock-only. See [provider architecture](providers.md) for cloud privacy and eligibility controls.
+
+## Conversational sessions
+
+The voice screen opens an authenticated lease of at most five minutes on the selected conversation. A final local recognition event submits text automatically after the user starts the disclosed session. Android plays the completed SSE reply and rearms recognition after playback. The OS detects utterance endings where supported, and the UI offers Finish recording. Mute, Interrupt and Stop release audio. A network error pauses the session. Resume captures a fresh utterance and never replays a previous request. Backgrounding or locking ends the session. Standard push-to-talk still places an editable transcript in the composer.
+
+## Mode comparison
+
+Official references checked on 2026-12-09. Microphone behavior, latency, English accents and Palestinian Arabic quality are pending device validation.
+
+| | Mode A · Hybrid, implemented | Mode B · Native audio, proposed |
+|---|---|---|
+| Audio and timing | Android recognition, Avenelle text SSE, installed Android TTS, in sequence. Tap Interrupt to cancel. | Bidirectional sessions can support speech interruption with VAD, echo processing, playback truncation and flow control. |
+| Requirements | Compatible Android recognizer and installed Arabic or English models and voices. Quality varies with the engine and dialect. | Mic and playback, network stability, appropriate provider language coverage, and tested echo and focus behavior. |
+| Data and cost | Only transcript text leaves the device. Avenelle uses its mock text provider and existing quotas. | A provider may receive raw audio or audio tokens and derived transcripts. Audio price, regional eligibility, retention, provider authorization and consent require independent verification. |
+
+- **Gemini Live** offers stateful native audio and voice activity detection. Check the specific Live model, modality and account conditions in its own pricing rows. [Live API](https://ai.google.dev/gemini-api/docs/live) · [Pricing](https://ai.google.dev/gemini-api/docs/pricing)
+- **OpenAI Realtime** offers WebRTC and WebSocket transports, with model-specific audio pricing and turn detection. Browser and mobile media are candidates for WebRTC. [WebRTC](https://developers.openai.com/api/docs/guides/realtime-webrtc) · [VAD](https://developers.openai.com/api/docs/guides/realtime-vad) · [Pricing](https://openai.com/api/pricing/)
+- **Deepgram Voice Agent** is a hosted alternative. Confirm exactly which speech and model providers process data, retention, Arabic dialect coverage and audio prices. [Voice Agent](https://developers.deepgram.com/docs/voice-agent) · [Pricing](https://deepgram.com/pricing)
+- **Transport and Android**. WebRTC provides negotiated real-time media. WebSocket provides ordered messages and leaves pacing and bounded buffering to the application. Android `AudioRecord` and `AudioTrack` expose PCM capture and playback. Echo cancellation availability depends on the device and recording session. Audio focus and foreground lifecycle govern teardown. [WebRTC](https://www.w3.org/TR/webrtc/) · [WebSocket](https://www.rfc-editor.org/rfc/rfc6455) · [AudioRecord](https://developer.android.com/reference/android/media/AudioRecord) · [AudioTrack](https://developer.android.com/reference/android/media/AudioTrack) · [Echo cancellation](https://developer.android.com/reference/android/media/audiofx/AcousticEchoCanceler) · [Audio focus](https://developer.android.com/media/optimize/audio-focus)
+
+The native boundary models 16-bit PCM with a 40 ms frame limit and at most 32 buffered frames per direction in memory. A full buffer signals backpressure. Mock interruption and close clear buffered frames. Codec, echo processing and voice activity detection are extension interfaces. This milestone registers no native cloud audio route.

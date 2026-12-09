@@ -58,3 +58,11 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 - **Provider catalog** — Model identifiers and capability metadata reported by a vendor.
 - **Zero-data retention (ZDR)** — An upstream provider policy governing retention of submitted content.
 - **Zero spending** — Avenelle's requirement that an operation be authorized only when all applicable costs are verified as zero.
+
+## Conversational voice
+
+- **Audio frame** — A bounded unit of PCM samples used by a transport.
+- **Backpressure** — A full audio queue signaling that a producer must slow down or drop input.
+- **Half-duplex turn-taking** — Sequential microphone capture and playback with no overlap.
+- **Voice activity detection (VAD)** — Detection of speech or silence for utterance boundaries.
+- **Voice lease** — An expiring record tying voice turns to an account, login and conversation.

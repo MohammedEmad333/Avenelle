@@ -6,6 +6,8 @@ import 'chat_api.dart';
 import 'provider_settings.dart';
 import 'strings.dart';
 import 'voice.dart';
+import 'voice_conversation_screen.dart';
+import 'voice_dialogue.dart';
 import 'voice_widgets.dart';
 
 const _violet = Color(0xFFBCA6FF);
@@ -26,6 +28,7 @@ class AvenelleApp extends StatefulWidget {
 class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   late final ChatApi _api = widget.api ?? HttpChatApi.fromEnvironment();
   late final VoiceController _voice;
+  VoiceDialogue? _dialogue;
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _message = TextEditingController();
@@ -70,6 +73,10 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
 
   void _insertTranscript(String text) {
     if (!mounted || !_signedIn) return;
+    if (_dialogue case final dialogue?) {
+      dialogue.acceptTranscript(text);
+      return;
+    }
     final existing = _message.text;
     final separator = existing.isEmpty || existing.endsWith(' ') ? '' : ' ';
     final available = 4000 - existing.runes.length - separator.length;
@@ -90,6 +97,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.hidden ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.detached) {
+      if (_dialogue case final dialogue?) unawaited(dialogue.stop());
       unawaited(_voice.cancel());
     }
   }
@@ -100,6 +108,8 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _dialogue?.dispose();
+    _dialogue = null;
     _voice.removeListener(_refreshVoice);
     _voice.dispose();
     _email.dispose();
@@ -116,6 +126,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
 
   void _clearSession() {
     _sessionVersion++;
+    if (_dialogue case final dialogue?) unawaited(dialogue.stop());
     _drawerOpen = false;
     _updateVoiceForeground();
     unawaited(_voice.cancel(reset: true));
@@ -648,6 +659,47 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     );
   }
 
+  Future<void> _openVoiceConversation(
+    BuildContext context,
+    VoiceDialogueApi api,
+  ) async {
+    if (_busy || _voice.active || _dialogue != null) return;
+    final version = _sessionVersion;
+    final navigator = Navigator.of(context);
+    final preferences = _voice.settings;
+    final dialogue = VoiceDialogue(
+      voice: _voice,
+      api: api,
+      resolveConversation: () async => (_selected ?? await _create()).id,
+      tone: _tone,
+      onSessionExpired: () {
+        if (mounted && _sessionVersion == version) {
+          _clearSession();
+          if (navigator.canPop()) navigator.pop();
+        }
+      },
+    );
+    _dialogue = dialogue;
+    await navigator.push<void>(
+      MaterialPageRoute(
+        builder: (context) => VoiceConversationScreen(
+          dialogue: dialogue,
+          arabic: _arabic,
+          onSignOut: () => unawaited(_signOut()),
+        ),
+      ),
+    );
+    if (!mounted || _dialogue != dialogue) return;
+    _dialogue = null;
+    dialogue.dispose();
+    if (_sessionVersion != version || !_signedIn) return;
+    _voice.configure(preferences);
+    await _run(() async {
+      if (_selected case final chat?) await _loadHistory(chat);
+      await _reloadConversations();
+    });
+  }
+
   Widget _chat(BuildContext context) {
     final rows = [
       for (final item in _messages)
@@ -659,7 +711,17 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     return Scaffold(
       appBar: AppBar(
         title: Text(_selected?.title ?? 'Avenelle'),
-        actions: [_settingsButton(context)],
+        actions: [
+          if (_api case final VoiceDialogueApi api)
+            IconButton(
+              tooltip: tr('dialogueTitle'),
+              onPressed: _busy || _voice.active
+                  ? null
+                  : () => _openVoiceConversation(context, api),
+              icon: const Icon(Icons.graphic_eq),
+            ),
+          _settingsButton(context),
+        ],
       ),
       drawer: _drawer(context),
       onDrawerChanged: (open) {

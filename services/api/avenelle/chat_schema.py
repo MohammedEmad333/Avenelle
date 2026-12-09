@@ -7,6 +7,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    LargeBinary,
     String,
     Table,
     Text,
@@ -52,3 +53,13 @@ generations = Table(
                     name="ck_generations_usage"),
 )
 Index("ix_generations_conversation_started", generations.c.conversation_id, generations.c.started_at)
+
+voice_sessions = Table(
+    "voice_sessions", metadata,
+    Column("account_id", Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True),
+    Column("id", Uuid, nullable=False),
+    Column("conversation_id", Uuid, ForeignKey("conversations.id", ondelete="CASCADE"), nullable=False),
+    Column("auth_digest", LargeBinary(32), ForeignKey("access_sessions.token_digest", ondelete="CASCADE"),
+           nullable=False, index=True),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
+)

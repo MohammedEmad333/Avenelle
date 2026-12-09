@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from sqlalchemy import and_, func, insert, select, update
 from sqlalchemy.engine import Connection, Engine
 
-from avenelle.chat_schema import conversations, generations, messages
+from avenelle.chat_schema import conversations, generations, messages, voice_sessions
 from avenelle.inference import Capability, PromptMessage
 from avenelle.schema import sessions
 
@@ -20,6 +20,7 @@ class Turn:
     conversation: UUID
     id: UUID
     session: bytes
+    voice_session: UUID | None = None
 
     def predicate(self):
         return and_(generations.c.conversation_id == self.conversation, generations.c.id == self.id)
@@ -64,6 +65,19 @@ def session_active(connection: Connection, turn: Turn) -> bool:
     ) is not None
 
 
+def voice_active(connection: Connection, turn: Turn, *, lock: bool = False) -> bool:
+    if turn.voice_session is None:
+        return True
+    statement = select(voice_sessions.c.id).where(
+        voice_sessions.c.account_id == turn.owner, voice_sessions.c.id == turn.voice_session,
+        voice_sessions.c.auth_digest == turn.session, voice_sessions.c.conversation_id == turn.conversation,
+        voice_sessions.c.expires_at > func.clock_timestamp(),
+    )
+    if lock:
+        statement = statement.with_for_update(read=True)
+    return connection.scalar(statement) is not None
+
+
 def reserve(engine: Engine, turn: Turn, capability: Capability, message: str) -> tuple[PromptMessage, ...]:
     with engine.begin() as connection:
         # Serialize quota reservation per account across workers and API replicas.
@@ -71,6 +85,8 @@ def reserve(engine: Engine, turn: Turn, capability: Capability, message: str) ->
         require_conversation(connection, turn.owner, turn.conversation)
         if not session_active(connection, turn):
             raise HTTPException(401, "Invalid or expired session", headers={"WWW-Authenticate": "Bearer"})
+        if not voice_active(connection, turn, lock=True):
+            raise HTTPException(404, "Voice session not found")
         if connection.scalar(select(generations.c.id).where(turn.predicate())) is not None:
             raise HTTPException(409, "Generation ID already used")
         now = connection.scalar(select(func.now()))
@@ -120,12 +136,13 @@ def active(engine: Engine, turn: Turn) -> bool:
         return (
             connection.scalar(select(generations.c.status).where(turn.predicate())) == "running"
             and session_active(connection, turn)
+            and voice_active(connection, turn)
         )
 
 
 def finish(engine: Engine, turn: Turn, status: str, answer: str) -> str:
     with engine.begin() as connection:
-        if status == "completed" and not session_active(connection, turn):
+        if status == "completed" and not (session_active(connection, turn) and voice_active(connection, turn, lock=True)):
             status = "cancelled"
         final_status = connection.scalar(
             update(generations).where(turn.predicate(), generations.c.status == "running")

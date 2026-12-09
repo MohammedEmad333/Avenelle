@@ -129,3 +129,9 @@ Production deployment and public distribution require separate owner approval.
 ## Provider credentials and cloud text
 
 The mock route is the only active inference path. Credential status omits secrets, and optional credential writes use account-owned encrypted storage. See the [provider credential policy](provider-credentials.md). Android voice remains on-device.
+
+## Conversational voice
+
+Starting the disclosed mode authorizes automatic text submission of each final utterance. Audio stays on the device. The lease is tied to the account, login and conversation, expires within five minutes and is revoked when the login is removed. Stop and backgrounding release local audio. The app pauses after a transport error. Submitted transcripts follow ordinary account-owned chat retention.
+
+Migration 0004 requires the runtime role to have `SELECT, INSERT, UPDATE, DELETE` on `voice_sessions`. The table holds identifiers and expiry metadata. Future audio transmission needs a separate audio capability grant, price validation and privacy approval.
