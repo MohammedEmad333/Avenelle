@@ -1,0 +1,336 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+
+class ApiFailure implements Exception {
+  const ApiFailure(this.code);
+  final String code;
+}
+
+class Conversation {
+  const Conversation(this.id, this.title);
+  final String id;
+  final String title;
+
+  factory Conversation.fromJson(Map<String, dynamic> value) =>
+      Conversation(value['id'] as String, value['title'] as String);
+}
+
+class ChatMessage {
+  const ChatMessage(this.id, this.role, this.text);
+  final int id;
+  final String role;
+  final String text;
+
+  factory ChatMessage.fromJson(Map<String, dynamic> value) => ChatMessage(
+    value['id'] as int,
+    value['role'] as String,
+    value['text'] as String,
+  );
+}
+
+class ChatEvent {
+  const ChatEvent(this.kind, [this.value = '']);
+  final String kind;
+  final String value;
+}
+
+abstract interface class ChatApi {
+  Future<void> authenticate(
+    String email,
+    String password, {
+    required bool register,
+  });
+  Future<void> logout();
+  Future<List<Conversation>> conversations({int offset = 0});
+  Future<Conversation> create(String title);
+  Future<List<ChatMessage>> history(String conversation, {int? before});
+  Stream<ChatEvent> generate(
+    String conversation,
+    String id,
+    String text,
+    String tone,
+  );
+  Future<void> stop(String conversation, String id);
+}
+
+String generationId() {
+  final random = Random.secure();
+  final bytes = List.generate(16, (_) => random.nextInt(256));
+  bytes[6] = (bytes[6] & 15) | 64;
+  bytes[8] = (bytes[8] & 63) | 128;
+  final hex = bytes
+      .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+      .join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+class HttpChatApi implements ChatApi {
+  HttpChatApi(this.endpoint);
+
+  factory HttpChatApi.fromEnvironment() {
+    const value = String.fromEnvironment('AVENELLE_API_URL');
+    final fallback = kDebugMode ? 'http://10.0.2.2:8000' : '';
+    return HttpChatApi(Uri.tryParse(value.isEmpty ? fallback : value));
+  }
+
+  final Uri? endpoint;
+  String? _token;
+  final Map<String, HttpClient> _streams = {};
+  static const _networkTimeout = Duration(seconds: 10);
+
+  Uri _url(String path, [Map<String, String>? query]) {
+    final base = endpoint;
+    if (base == null ||
+        base.host.isEmpty ||
+        base.userInfo.isNotEmpty ||
+        base.hasQuery ||
+        base.hasFragment ||
+        (base.scheme != 'https' &&
+            !(kDebugMode &&
+                base.scheme == 'http' &&
+                const {
+                  '10.0.2.2',
+                  '127.0.0.1',
+                  'localhost',
+                }.contains(base.host)))) {
+      throw const ApiFailure('configuration');
+    }
+    return base.replace(
+      path: '${base.path.replaceFirst(RegExp(r'/$'), '')}$path',
+      queryParameters: query,
+    );
+  }
+
+  HttpClient _client() => HttpClient()..connectionTimeout = _networkTimeout;
+
+  Future<HttpClientResponse> _request(
+    HttpClient client,
+    String method,
+    Uri uri, {
+    Map<String, Object?>? body,
+    bool authenticated = true,
+    bool stream = false,
+  }) async {
+    final request = await client.openUrl(method, uri).timeout(_networkTimeout);
+    request.followRedirects = false;
+    request.headers.set(
+      HttpHeaders.acceptHeader,
+      stream ? 'text/event-stream' : 'application/json',
+    );
+    if (authenticated) {
+      final token = _token;
+      if (token == null) throw const ApiFailure('session');
+      request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
+    }
+    if (body != null) {
+      request.headers.contentType = ContentType.json;
+      request.add(utf8.encode(jsonEncode(body)));
+    }
+    final response = await request.close().timeout(_networkTimeout);
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiFailure(switch (response.statusCode) {
+        401 => authenticated ? 'session' : 'credentials',
+        403 when !authenticated => 'registrationDisabled',
+        404 => 'not_found',
+        409 => 'busy',
+        422 => 'invalid',
+        429 => 'limited',
+        _ => 'server',
+      });
+    }
+    return response;
+  }
+
+  Future<Object?> _json(
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+    Map<String, String>? query,
+    bool authenticated = true,
+  }) async {
+    final client = _client();
+    try {
+      final response = await _request(
+        client,
+        method,
+        _url(path, query),
+        body: body,
+        authenticated: authenticated,
+      );
+      final text = await response
+          .transform(utf8.decoder)
+          .join()
+          .timeout(_networkTimeout);
+      return text.isEmpty ? null : jsonDecode(text);
+    } on SocketException {
+      throw const ApiFailure('offline');
+    } on TimeoutException {
+      throw const ApiFailure('offline');
+    } on HttpException {
+      throw const ApiFailure('offline');
+    } on TlsException {
+      throw const ApiFailure('offline');
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  @override
+  Future<void> authenticate(
+    String email,
+    String password, {
+    required bool register,
+  }) async {
+    final result = await _json(
+      'POST',
+      '/v1/auth/${register ? 'register' : 'login'}',
+      body: {'email': email, 'password': password},
+      authenticated: false,
+    );
+    if (!register) {
+      _token = (result as Map<String, dynamic>)['access_token'] as String;
+    }
+  }
+
+  @override
+  Future<void> logout() async {
+    try {
+      await _json('POST', '/v1/auth/logout');
+    } finally {
+      _token = null;
+      for (final client in _streams.values) {
+        client.close(force: true);
+      }
+      _streams.clear();
+    }
+  }
+
+  @override
+  Future<List<Conversation>> conversations({int offset = 0}) async {
+    final result = await _json(
+      'GET',
+      '/v1/chat/conversations',
+      query: {'offset': '$offset'},
+    ) as List<dynamic>;
+    return result
+        .map((item) => Conversation.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Future<Conversation> create(String title) async {
+    final result = await _json(
+      'POST',
+      '/v1/chat/conversations',
+      body: {'title': title},
+    );
+    return Conversation.fromJson(result as Map<String, dynamic>);
+  }
+
+  @override
+  Future<List<ChatMessage>> history(String conversation, {int? before}) async {
+    final result = await _json(
+      'GET',
+      '/v1/chat/conversations/$conversation/messages',
+      query: {if (before != null) 'before': '$before'},
+    ) as List<dynamic>;
+    return result
+        .map((item) => ChatMessage.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
+
+  @override
+  Stream<ChatEvent> generate(
+    String conversation,
+    String id,
+    String text,
+    String tone,
+  ) async* {
+    final client = _client();
+    _streams[id] = client;
+    try {
+      final response = await _request(
+        client,
+        'POST',
+        _url('/v1/chat/conversations/$conversation/generations'),
+        stream: true,
+        body: {
+          'id': id,
+          'message': text,
+          'tone': tone,
+          'model': 'avenelle-mock',
+          'target': 'mock',
+        },
+      );
+      if (response.headers.contentType?.mimeType != 'text/event-stream') {
+        throw const ApiFailure('server');
+      }
+      final lines = response
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .timeout(const Duration(seconds: 32));
+      yield* parseChatEvents(lines);
+    } on SocketException {
+      throw const ApiFailure('offline');
+    } on HttpException {
+      throw const ApiFailure('offline');
+    } on TlsException {
+      throw const ApiFailure('offline');
+    } on TimeoutException {
+      throw const ApiFailure('timeout');
+    } finally {
+      _streams.remove(id);
+      client.close(force: true);
+    }
+  }
+
+  @override
+  Future<void> stop(String conversation, String id) async {
+    try {
+      await _json(
+        'DELETE',
+        '/v1/chat/conversations/$conversation/generations/$id',
+      );
+    } on ApiFailure catch (failure) {
+      if (failure.code != 'not_found') rethrow;
+    } finally {
+      _streams.remove(id)?.close(force: true);
+    }
+  }
+}
+
+@visibleForTesting
+Stream<ChatEvent> parseChatEvents(Stream<String> lines) async* {
+  var kind = '';
+  final data = <String>[];
+  await for (final line in lines) {
+    if (line.startsWith('event:')) {
+      kind = line.substring(6).trim();
+    } else if (line.startsWith('data:')) {
+      data.add(line.substring(5).trimLeft());
+    } else if (line.isEmpty && data.isNotEmpty) {
+      final value = jsonDecode(data.join('\n')) as Map<String, dynamic>;
+      data.clear();
+      switch (kind) {
+        case 'started':
+          yield ChatEvent(kind);
+        case 'delta':
+          yield ChatEvent(kind, value['text'] as String);
+        case 'done':
+          yield ChatEvent(kind, value['status'] as String);
+          return;
+        case 'error':
+          throw ApiFailure(
+            value['code'] == 'timeout' ? 'timeout' : 'generation_failed',
+          );
+      }
+      kind = '';
+    }
+  }
+  throw const ApiFailure('offline');
+}

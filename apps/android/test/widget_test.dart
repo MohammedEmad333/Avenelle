@@ -1,10 +1,187 @@
+import 'dart:async';
+
+import 'package:avenelle/chat_api.dart';
 import 'package:avenelle/main.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+class TestChatApi implements ChatApi {
+  final List<Conversation> chats = [
+    const Conversation('known', 'Previous chat'),
+  ];
+  final Map<String, List<ChatMessage>> rows = {
+    'known': [const ChatMessage(1, 'assistant', 'Previously saved reply')],
+  };
+  final List<bool> authModes = [];
+  bool offline = false;
+  bool stopped = false;
+  String? tone;
+  StreamController<ChatEvent>? active;
+
+  @override
+  Future<void> authenticate(
+    String email,
+    String password, {
+    required bool register,
+  }) async {
+    authModes.add(register);
+    if (offline) throw const ApiFailure('offline');
+  }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<List<Conversation>> conversations({int offset = 0}) async {
+    if (offline) throw const ApiFailure('offline');
+    return List.of(chats);
+  }
+
+  @override
+  Future<Conversation> create(String title) async {
+    final chat = Conversation('new-${chats.length}', title);
+    chats.insert(0, chat);
+    rows[chat.id] = [];
+    return chat;
+  }
+
+  @override
+  Future<List<ChatMessage>> history(String conversation, {int? before}) async =>
+      List.of(rows[conversation]!);
+
+  @override
+  Stream<ChatEvent> generate(
+    String conversation,
+    String id,
+    String text,
+    String tone,
+  ) {
+    this.tone = tone;
+    rows[conversation]!.add(ChatMessage(2, 'user', text));
+    active = StreamController<ChatEvent>();
+    return active!.stream;
+  }
+
+  @override
+  Future<void> stop(String conversation, String id) async {
+    stopped = true;
+    active?.add(const ChatEvent('done', 'cancelled'));
+    await active?.close();
+  }
+}
+
+Future<void> enterCredentials(WidgetTester tester) async {
+  await tester.enterText(find.byKey(const Key('email')), 'sample@example.com');
+  await tester.enterText(
+    find.byKey(const Key('password')),
+    'A synthetic test passphrase',
+  );
+  await tester.tap(find.byKey(const Key('authenticate')));
+  await tester.pumpAndSettle();
+}
 
 void main() {
-  testWidgets('shows Avenelle identity', (tester) async {
-    await tester.pumpWidget(const AvenelleApp());
-    expect(find.text('Avenelle'), findsOneWidget);
+  testWidgets('registers, signs in and opens saved conversation history', (
+    tester,
+  ) async {
+    final api = TestChatApi();
+    await tester.pumpWidget(AvenelleApp(api: api));
     expect(find.text('Your AI. Your world. Your companion.'), findsOneWidget);
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    await enterCredentials(tester);
+    expect(
+      find.text('Registration received. Sign in to continue.'),
+      findsOneWidget,
+    );
+    await enterCredentials(tester);
+    expect(api.authModes, [true, false]);
+    expect(find.text('Mock provider active'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Previous chat'));
+    await tester.pumpAndSettle();
+    expect(find.text('Previously saved reply'), findsOneWidget);
+  });
+
+  testWidgets(
+    'starts a conversation, renders streamed text and stops generation',
+    (tester) async {
+      final api = TestChatApi();
+      await tester.pumpWidget(AvenelleApp(api: api));
+      await enterCredentials(tester);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Warm'));
+      await tester.pumpAndSettle();
+      Navigator.of(tester.element(find.text('Warm'))).pop();
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('composer')), 'Hello');
+      await tester.tap(find.byTooltip('Send message'));
+      await tester.pump();
+      api.active!.add(const ChatEvent('started'));
+      api.active!.add(const ChatEvent('delta', 'A streamed'));
+      await tester.pump();
+      expect(find.text('A streamed'), findsOneWidget);
+      expect(api.tone, 'warm');
+      expect(api.chats.first.title, 'New conversation');
+      await tester.tap(find.byTooltip('Stop generation'));
+      await tester.pumpAndSettle();
+      expect(api.stopped, isTrue);
+      expect(find.text('Generation stopped.'), findsOneWidget);
+      expect(find.text('Hello'), findsOneWidget);
+      expect(find.text('A streamed'), findsNothing);
+    },
+  );
+
+  testWidgets('shows offline errors and switches to Arabic RTL', (
+    tester,
+  ) async {
+    final api = TestChatApi()..offline = true;
+    await tester.pumpWidget(AvenelleApp(api: api));
+    await enterCredentials(tester);
+    expect(find.textContaining('Connection unavailable'), findsOneWidget);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+    final translated = find.text('تسجيل الدخول');
+    expect(translated, findsOneWidget);
+    expect(Directionality.of(tester.element(translated)), TextDirection.rtl);
+  });
+
+  test(
+    'SSE decoder handles multiline JSON, Arabic and terminal events',
+    () async {
+      final events = await parseChatEvents(
+        Stream.fromIterable([
+          ': keepalive',
+          '',
+          'event: started',
+          'data: {}',
+          '',
+          'event: delta',
+          'data: {',
+          'data: "text": "مرحبا"}',
+          '',
+          'event: done',
+          'data: {"status":"completed"}',
+          '',
+        ]),
+      ).toList();
+      expect(events.map((event) => event.kind), ['started', 'delta', 'done']);
+      expect(events[1].value, 'مرحبا');
+      expect(events.last.value, 'completed');
+    },
+  );
+
+  test('SSE decoder reports a missing terminal event', () async {
+    await expectLater(
+      parseChatEvents(Stream.fromIterable(['event: started', 'data: {}', '']))
+          .toList(),
+      throwsA(
+        isA<ApiFailure>().having((error) => error.code, 'code', 'offline'),
+      ),
+    );
   });
 }
