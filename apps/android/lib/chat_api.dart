@@ -57,6 +57,25 @@ abstract interface class ChatApi {
   Future<void> stop(String conversation, String id);
 }
 
+class VoiceLease {
+  const VoiceLease(this.id, this.expiresIn);
+  final String id;
+  final Duration expiresIn;
+}
+
+abstract interface class VoiceDialogueApi {
+  Future<VoiceLease> openVoice(String conversation);
+  Stream<ChatEvent> voiceTurn(
+    String conversation,
+    String lease,
+    String id,
+    String text,
+    String tone,
+  );
+  Future<void> abortVoiceTurn(String conversation, String id);
+  Future<void> closeVoice(String lease);
+}
+
 abstract interface class ProviderStatusApi {
   Future<List<ProviderStatus>> providers();
 }
@@ -103,7 +122,7 @@ String generationId() {
       '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
 
-class HttpChatApi implements ChatApi, ProviderStatusApi {
+class HttpChatApi implements ChatApi, ProviderStatusApi, VoiceDialogueApi {
   HttpChatApi(this.endpoint);
 
   factory HttpChatApi.fromEnvironment() {
@@ -292,7 +311,54 @@ class HttpChatApi implements ChatApi, ProviderStatusApi {
     String id,
     String text,
     String tone,
-  ) async* {
+  ) => _generate(conversation, id, text, tone);
+
+  @override
+  Stream<ChatEvent> voiceTurn(
+    String conversation,
+    String lease,
+    String id,
+    String text,
+    String tone,
+  ) => _generate(conversation, id, text, tone, lease: lease);
+
+  @override
+  Future<VoiceLease> openVoice(String conversation) async {
+    final result = await _json(
+      'POST',
+      '/v1/voice/sessions',
+      body: {'conversation_id': conversation},
+    ) as Map<String, dynamic>;
+    final seconds = result['expires_in'];
+    final id = result['id'];
+    if (id is! String ||
+        !RegExp(r'^[0-9a-f-]{36}$').hasMatch(id) ||
+        seconds is! int ||
+        seconds < 1 ||
+        seconds > 300) {
+      throw const ApiFailure('server');
+    }
+    return VoiceLease(id, Duration(seconds: seconds));
+  }
+
+  @override
+  Future<void> abortVoiceTurn(String conversation, String id) {
+    _streams.remove(id)?.close(force: true);
+    return stop(conversation, id);
+  }
+
+  @override
+  Future<void> closeVoice(String lease) async {
+    await _json('DELETE', '/v1/voice/sessions/$lease');
+  }
+
+  Stream<ChatEvent> _generate(
+    String conversation,
+    String id,
+    String text,
+    String tone, {
+    String? lease,
+  }) async* {
     final client = _client();
     _streams[id] = client;
     try {
@@ -307,12 +373,20 @@ class HttpChatApi implements ChatApi, ProviderStatusApi {
           'tone': tone,
           'model': 'avenelle-mock',
           'target': 'mock',
+          if (lease != null) 'voice_session': lease,
         },
       );
       if (response.headers.contentType?.mimeType != 'text/event-stream') {
         throw const ApiFailure('server');
       }
+      var received = 0;
       final lines = response
+          .map((chunk) {
+            received += chunk.length;
+            if (received > 128 * 1024)
+              throw const ApiFailure('generation_failed');
+            return chunk;
+          })
           .transform(utf8.decoder)
           .transform(const LineSplitter())
           .timeout(const Duration(seconds: 32));

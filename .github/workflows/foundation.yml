@@ -73,7 +73,7 @@ jobs:
       - run: flutter test
       - run: flutter build apk --debug --dart-define=AVENELLE_API_URL=http://127.0.0.1:8000
       - name: Package Android device validation build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/realtime-voice')
         run: |
           mkdir -p device-validation
           cp build/app/outputs/flutter-apk/app-debug.apk device-validation/avenelle-debug.apk
@@ -81,7 +81,7 @@ jobs:
           sha256sum avenelle-debug.apk > SHA256SUMS
           git rev-parse HEAD > COMMIT_SHA
       - uses: actions/upload-artifact@v4
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/realtime-voice')
         with:
           name: avenelle-android-debug-${{ github.sha }}
           path: apps/android/device-validation/

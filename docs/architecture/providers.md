@@ -29,3 +29,7 @@ The repository tree did not declare a source license. Avenelle independently imp
 - OpenRouter [free models](https://openrouter.ai/collections/free-models/), [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), [streaming](https://openrouter.ai/docs/api/reference/streaming), [data collection](https://openrouter.ai/docs/guides/privacy/data-collection), and [terms](https://openrouter.ai/terms).
 - Groq [models](https://console.groq.com/docs/models), [rate limits](https://console.groq.com/docs/rate-limits), [spending limits](https://console.groq.com/docs/spend-limits), [data controls](https://console.groq.com/docs/your-data), and [terms](https://groq.com/terms-of-use).
 - Cloudflare [pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), [REST API](https://developers.cloudflare.com/workers-ai/get-started/rest-api/), [models](https://developers.cloudflare.com/workers-ai/models/), [data usage](https://developers.cloudflare.com/workers-ai/platform/data-usage/), and [service terms](https://www.cloudflare.com/service-specific-terms-application-services/).
+
+## Native voice eligibility
+
+Voice-conversation turns accept only the mock text target. The PCM transport boundary has an in-memory mock. Google Gemini Live, OpenAI Realtime and other audio providers require separate proof for audio pricing, eligibility, retention and credentials, even when a text route qualifies. See the [dated voice comparison](voice.md#mode-comparison) and [ADR 0006](../adr/0006-realtime-voice-sessions.md).

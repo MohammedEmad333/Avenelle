@@ -115,3 +115,9 @@ Production operators use a dedicated migration role and a restricted API runtime
 ## Provider integration
 
 The app ships with simulated text replies. Gemini and OpenRouter adapters are under review and cloud inference is disabled. Review the [provider architecture](docs/architecture/providers.md), [credential policy](docs/security/provider-credentials.md), and [Android device checklist](docs/testing/android-voice-validation.md).
+
+## Conversational voice
+
+Open **Voice conversation** from the chat toolbar and read the processing disclosure before tapping Start. Android captures one utterance at a time, the Avenelle mock provider receives text, and an installed local voice reads the completed reply. Mute, Interrupt and Stop control the session. Standard push-to-talk keeps its editable draft and manual Send.
+
+Use the [voice architecture](docs/architecture/voice.md) and [physical validation checklist](docs/testing/android-voice-validation.md). CI publishes a private debug artifact for the voice branch and `main`. Follow the checklist's USB and development API setup.

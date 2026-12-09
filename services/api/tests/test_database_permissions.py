@@ -22,7 +22,7 @@ def test_api_operates_with_documented_runtime_role(client: TestClient, monkeypat
         connection.exec_driver_sql(f"GRANT SELECT ON alembic_version TO {role}")
         connection.exec_driver_sql(f"GRANT SELECT, INSERT, UPDATE ON conversations, generations TO {role}")
         connection.exec_driver_sql(f"GRANT SELECT, INSERT ON messages TO {role}")
-        connection.exec_driver_sql(f"GRANT SELECT, INSERT, UPDATE, DELETE ON provider_credentials TO {role}")
+        connection.exec_driver_sql(f"GRANT SELECT, INSERT, UPDATE, DELETE ON provider_credentials, voice_sessions TO {role}")
 
     @event.listens_for(runtime_engine, "connect")
     def adopt_runtime_role(dbapi_connection, _):
@@ -47,10 +47,16 @@ def test_api_operates_with_documented_runtime_role(client: TestClient, monkeypat
             chat = client.post("/v1/chat/conversations", json={"title": "Runtime chat"}, headers=headers)
             assert chat.status_code == 201
             path = f"/v1/chat/conversations/{chat.json()['id']}"
-            result = client.post(f"{path}/generations", json={"message": "Hello", "id": str(uuid4())}, headers=headers)
+            lease = client.post("/v1/voice/sessions", json={"conversation_id": chat.json()["id"]}, headers=headers)
+            assert lease.status_code == 201
+            voice_id = lease.json()["id"]
+            result = client.post(f"{path}/generations", headers=headers, json={
+                "message": "Hello", "id": str(uuid4()), "voice_session": voice_id,
+            })
             assert result.status_code == 200
             assert "event: done" in result.text
             assert len(client.get(f"{path}/messages", headers=headers).json()) == 2
+            assert client.delete(f"/v1/voice/sessions/{voice_id}", headers=headers).status_code == 204
             assert client.post("/v1/auth/logout", headers=headers).status_code == 204
     finally:
         runtime_engine.dispose()

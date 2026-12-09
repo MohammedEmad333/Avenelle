@@ -68,6 +68,7 @@ class TurnInput(BaseModel):
     target: Target = Target.MOCK
     tone: Tone = Tone.BALANCED
     allow_cloud: bool = False
+    voice_session: UUID | None = None
 
 
 class Usage(BaseModel):
@@ -221,11 +222,13 @@ async def stream_turn(
 def generate(conversation: UUID, data: TurnInput, request: Request, digest: Digest) -> StreamingResponse:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest)
+    if data.voice_session is not None and (data.target != Target.MOCK or data.allow_cloud):
+        raise HTTPException(403, "Voice routing is unavailable")
     try:
         provider = request.app.state.models.route(data.model, data.target, RequestPolicy(data.allow_cloud))
     except RouteDenied:
         raise HTTPException(403, "Model or route is unavailable") from None
-    turn = Turn(owner.id, conversation, data.id, digest)
+    turn = Turn(owner.id, conversation, data.id, digest, data.voice_session)
     prompt = chat_store.reserve(engine, turn, provider.capability, data.message)
     return StreamingResponse(
         stream_turn(engine, turn, provider, prompt, data.tone),

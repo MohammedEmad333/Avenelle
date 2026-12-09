@@ -38,3 +38,19 @@
 | Repeat and alternate | Alternate at least 10 recognition and playback operations, including Cancel and Stop. | A single operation runs at a time. Each subsequent session can start. No microphone indicator or playback persists after stopping. | Pending |
 
 Record pass/fail, observed behavior and steps to reproduce for each row. The device gate remains pending until an owner completes the required physical-device checks.
+
+## Conversational sessions
+
+Use the branch APK and synthetic phrases. Record the device, installed models and build as above.
+
+| Check | Steps | Expected result | Actual result |
+|---|---|---|---|
+| Start and disclosure | Open Voice conversation and wait before tapping Start. | Microphone stays off before Start. Processing disclosure, session duration and mic status are visible. | Pending |
+| Automatic turns | Try two turns in Palestinian Arabic and two in English, then repeat using Finish recording. | Transcripts submit automatically. Listening, thinking and speaking alternate. Playback ends before listening restarts. | Pending |
+| Interrupt thinking | Tap Interrupt response during text generation. | The stream stops. Resume starts a fresh turn. | Pending |
+| Interrupt audio | Tap Interrupt response during TTS and repeat with a call or another app taking audio focus. | Playback stops. Capture does not restart by itself. | Pending |
+| Mute and stop | Mute while listening, say a phrase, then unmute. Stop during a separate response. | Muted speech is discarded. Stop releases audio and ends the lease. | Pending |
+| Network interruption | Disconnect the development API while waiting for a reply, restore it, and tap Resume. | App reports the failure without replaying the transcript. A fresh utterance can be captured. | Pending |
+| Background, lock and logout | Switch apps while listening, lock while playing, and sign out during a separate session. | Capture and output stop. Returning to the screen starts no audio. Logout invalidates the lease. | Pending |
+| Expiration | Keep a session open for five minutes. | Audio ends. A fresh Start is required. | Pending |
+| Permission and packs | Deny microphone permission, revoke it from Settings, and repeat with a missing local voice. | UI reports the issue and does not route speech over the network. | Pending |
