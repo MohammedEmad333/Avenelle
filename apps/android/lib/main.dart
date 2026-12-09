@@ -162,8 +162,9 @@ class _AvenelleAppState extends State<AvenelleApp> {
   }
 
   Future<Conversation> _create() async {
+    final version = _sessionVersion;
     final chat = await _api.create(tr('new'));
-    if (mounted && _signedIn) {
+    if (mounted && _signedIn && version == _sessionVersion) {
       setState(() {
         _selected = chat;
         _messages.clear();

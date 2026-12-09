@@ -116,15 +116,15 @@ class HttpChatApi implements ChatApi {
     bool authenticated = true,
     bool stream = false,
   }) async {
+    final token = authenticated ? _token : null;
+    if (authenticated && token == null) throw const ApiFailure('session');
     final request = await client.openUrl(method, uri).timeout(_networkTimeout);
     request.followRedirects = false;
     request.headers.set(
       HttpHeaders.acceptHeader,
       stream ? 'text/event-stream' : 'application/json',
     );
-    if (authenticated) {
-      final token = _token;
-      if (token == null) throw const ApiFailure('session');
+    if (token != null) {
       request.headers.set(HttpHeaders.authorizationHeader, 'Bearer $token');
     }
     if (body != null) {

@@ -16,6 +16,7 @@ class TestChatApi implements ChatApi {
   bool offline = false;
   bool stopped = false;
   String? tone;
+  Completer<Conversation>? deferredCreate;
   StreamController<ChatEvent>? active;
 
   @override
@@ -39,6 +40,8 @@ class TestChatApi implements ChatApi {
 
   @override
   Future<Conversation> create(String title) async {
+    final deferred = deferredCreate;
+    if (deferred != null) return deferred.future;
     final chat = Conversation('new-${chats.length}', title);
     chats.insert(0, chat);
     rows[chat.id] = [];
@@ -148,6 +151,29 @@ void main() {
     final translated = find.text('تسجيل الدخول');
     expect(translated, findsOneWidget);
     expect(Directionality.of(tester.element(translated)), TextDirection.rtl);
+  });
+
+  testWidgets('a prior session cannot select a conversation after sign-out', (
+    tester,
+  ) async {
+    final api = TestChatApi()..deferredCreate = Completer<Conversation>();
+    await tester.pumpWidget(AvenelleApp(api: api));
+    await enterCredentials(tester);
+    await tester.enterText(find.byKey(const Key('composer')), 'Old request');
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign out'));
+    await tester.pumpAndSettle();
+    await enterCredentials(tester);
+    api.deferredCreate!.complete(
+      const Conversation('stale', 'Old account chat'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Old account chat'), findsNothing);
+    expect(find.text('Old request'), findsNothing);
+    expect(api.active, isNull);
   });
 
   test(

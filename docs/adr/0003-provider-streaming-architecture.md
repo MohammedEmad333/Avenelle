@@ -1,7 +1,7 @@
 # ADR 0003 — Independent provider interfaces and streaming chat
 
 **Date:** 2026-12-09
-**Status:** Proposed
+**Status:** Accepted
 
 ## Context
 
