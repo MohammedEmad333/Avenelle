@@ -16,6 +16,9 @@ from avenelle.chat_schema import conversations, generations, messages, voice_ses
 from avenelle.config import Settings
 from avenelle.database import make_engine
 from avenelle.inference import MockProvider, Registry
+from avenelle.memory import router as memory_router
+from avenelle.memory_schema import memories, memory_operations, memory_settings
+from avenelle.memory_store import MemoryVault, MockProposalEngine
 from avenelle.provider_credentials import CredentialVault
 from avenelle.provider_credentials import router as provider_router
 from avenelle.schema import accounts, provider_credentials, rate_limits, sessions
@@ -30,6 +33,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.settings = settings
     app.state.dummy_password_hash = password_hasher.hash(token_urlsafe(32))
     app.state.credential_vault = CredentialVault.from_file(environ.get("AVENELLE_PROVIDER_KEY_FILE"))
+    app.state.memory_vault = MemoryVault.from_file(environ.get("AVENELLE_MEMORY_KEY_FILE"))
+    app.state.proposal_engine = MockProposalEngine()
     engine = make_engine(settings.database)
     app.state.engine = engine
     app.state.models = Registry([MockProvider()])
@@ -41,7 +46,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Avenelle API",
-    version="0.5.0",
+    version="0.6.0",
     description="Independent backend for the Avenelle Android companion.",
     lifespan=lifespan,
 )
@@ -49,6 +54,7 @@ app.include_router(router)
 app.include_router(chat_router)
 app.include_router(provider_router)
 app.include_router(voice_router)
+app.include_router(memory_router)
 
 
 @app.exception_handler(RequestValidationError)
@@ -67,7 +73,7 @@ async def handle_errors(request: Request, call_next: Callable[[Request], Awaitab
         logger.error("Unhandled request failure")
         response = JSONResponse({"detail": "Internal server error"}, status_code=500)
 
-    if request.scope["path"].startswith(("/v1/auth/", "/v1/chat/", "/v1/providers", "/v1/voice/")):
+    if request.scope["path"].startswith(("/v1/auth/", "/v1/chat/", "/v1/providers", "/v1/voice/", "/v1/memory")):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -88,8 +94,8 @@ def ready(request: Request, response: Response) -> dict[str, str]:
     try:
         with request.app.state.engine.connect() as connection:
             revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
-            if revision == "0004_voice_sessions":
-                for table in (accounts, sessions, rate_limits, conversations, messages, generations, provider_credentials, voice_sessions):
+            if revision == "0005_memory":
+                for table in (accounts, sessions, rate_limits, conversations, messages, generations, provider_credentials, voice_sessions, memories, memory_operations, memory_settings):
                     connection.execute(select(table).limit(0))
                 return {"status": "ready"}
     except SQLAlchemyError:

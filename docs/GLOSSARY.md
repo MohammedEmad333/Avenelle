@@ -66,3 +66,12 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 - **Half-duplex turn-taking** — Sequential microphone capture and playback with no overlap.
 - **Voice activity detection (VAD)** — Detection of speech or silence for utterance boundaries.
 - **Voice lease** — An expiring record tying voice turns to an account, login and conversation.
+
+## Memory
+
+- **Approved memory** — An explicitly saved user note or a reviewed proposal accepted for retrieval.
+- **Memory proposal** — A pending candidate that requires review before it can become active.
+- **Outbox** — Encrypted local records of user-approved synchronization operations waiting to round-trip.
+- **Sync cursor** — The latest ordered cloud change a device has applied.
+- **Sync epoch** — The generation of one account's synchronization history, reset by cloud clear.
+- **Tombstone** — A deleted record's identifier and revision that reject stale writes without retaining its text.

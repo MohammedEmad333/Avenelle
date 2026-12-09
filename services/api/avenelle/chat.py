@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 from anyio import CancelScope, move_on_after, to_thread
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.engine import Engine
 
@@ -68,6 +68,7 @@ class TurnInput(BaseModel):
     target: Target = Target.MOCK
     tone: Tone = Tone.BALANCED
     allow_cloud: bool = False
+    allow_memory: bool = Field(default=False, strict=True)
     voice_session: UUID | None = None
 
 
@@ -229,7 +230,7 @@ def generate(conversation: UUID, data: TurnInput, request: Request, digest: Dige
     except RouteDenied:
         raise HTTPException(403, "Model or route is unavailable") from None
     turn = Turn(owner.id, conversation, data.id, digest, data.voice_session)
-    prompt = chat_store.reserve(engine, turn, provider.capability, data.message)
+    prompt = chat_store.reserve(engine, turn, provider.capability, data.message, memory_vault=request.app.state.memory_vault if data.allow_memory else None)
     return StreamingResponse(
         stream_turn(engine, turn, provider, prompt, data.tone),
         media_type="text/event-stream",

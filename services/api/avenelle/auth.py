@@ -41,6 +41,7 @@ class Credentials(BaseModel):
 
 
 class AccessToken(BaseModel):
+    account_id: UUID
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in: int
@@ -191,7 +192,7 @@ def login(data: Credentials, request: Request) -> AccessToken:
                 expires_at=func.now() + timedelta(seconds=ttl),
             )
         )
-    return AccessToken(access_token=token, expires_in=ttl)
+    return AccessToken(account_id=account.id, access_token=token, expires_in=ttl)
 
 
 @router.get("/me", responses=session_responses)

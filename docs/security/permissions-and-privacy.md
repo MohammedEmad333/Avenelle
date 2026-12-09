@@ -135,3 +135,7 @@ The mock route is the only active inference path. Credential status omits secret
 Starting the disclosed mode authorizes automatic text submission of each final utterance. Audio stays on the device. The lease is tied to the account, login and conversation, expires within five minutes and is revoked when the login is removed. Stop and backgrounding release local audio. The app pauses after a transport error. Submitted transcripts follow ordinary account-owned chat retention.
 
 Migration 0004 requires the runtime role to have `SELECT, INSERT, UPDATE, DELETE` on `voice_sessions`. The table holds identifiers and expiry metadata. Future audio transmission needs a separate audio capability grant, price validation and privacy approval.
+
+## Memory controls
+
+Device and cloud memory have distinct opt-in settings. Android device-only notes never enter the cloud outbox or a model prompt. The backend applies account ownership, retention, and per-conversation controls before populating a mock context. See the [memory and retention policy](memory-and-data-retention.md).

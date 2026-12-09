@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'chat_api.dart';
+import 'memory_repository.dart';
+import 'memory_screen.dart';
 import 'provider_settings.dart';
 import 'strings.dart';
 import 'voice.dart';
@@ -29,6 +31,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   late final ChatApi _api = widget.api ?? HttpChatApi.fromEnvironment();
   late final VoiceController _voice;
   VoiceDialogue? _dialogue;
+  MemoryRepository? _memory;
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _message = TextEditingController();
@@ -108,6 +111,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _memory?.close();
     _dialogue?.dispose();
     _dialogue = null;
     _voice.removeListener(_refreshVoice);
@@ -126,6 +130,8 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
 
   void _clearSession() {
     _sessionVersion++;
+    _memory?.close();
+    _memory = null;
     if (_dialogue case final dialogue?) unawaited(dialogue.stop());
     _drawerOpen = false;
     _updateVoiceForeground();
@@ -700,6 +706,37 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     });
   }
 
+  Future<void> _openMemory(BuildContext context, MemoryCloud api) async {
+    if (_busy || _voice.active || _memory != null) return;
+    final version = _sessionVersion;
+    final navigator = Navigator.of(context);
+    final conversation = _selected?.id;
+    try {
+      final owner = await api.memoryAccount();
+      if (!mounted ||
+          !_signedIn ||
+          version != _sessionVersion ||
+          _memory != null) {
+        return;
+      }
+      final repository = MemoryRepository(owner, AndroidMemoryStorage(), api);
+      _memory = repository;
+      await navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) => MemoryScreen(
+            repository: repository,
+            arabic: _arabic,
+            conversation: conversation,
+          ),
+        ),
+      );
+      repository.close();
+      if (_memory == repository) _memory = null;
+    } on Object catch (failure) {
+      if (mounted && version == _sessionVersion) _showError(failure);
+    }
+  }
+
   Widget _chat(BuildContext context) {
     final rows = [
       for (final item in _messages)
@@ -719,6 +756,14 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                   ? null
                   : () => _openVoiceConversation(context, api),
               icon: const Icon(Icons.graphic_eq),
+            ),
+          if (_api case final MemoryCloud api)
+            IconButton(
+              tooltip: tr('memoryTitle'),
+              onPressed: _busy || _voice.active
+                  ? null
+                  : () => _openMemory(context, api),
+              icon: const Icon(Icons.bookmark_outline),
             ),
           _settingsButton(context),
         ],

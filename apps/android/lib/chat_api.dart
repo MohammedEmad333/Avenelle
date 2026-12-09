@@ -122,7 +122,19 @@ String generationId() {
       '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
 }
 
-class HttpChatApi implements ChatApi, ProviderStatusApi, VoiceDialogueApi {
+abstract interface class MemoryCloud {
+  Future<String> memoryAccount();
+  void setMemoryConsent(String owner, bool allowed);
+  Future<Object?> memoryRequest(
+    String owner,
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+  });
+}
+
+class HttpChatApi
+    implements ChatApi, ProviderStatusApi, VoiceDialogueApi, MemoryCloud {
   HttpChatApi(this.endpoint);
 
   factory HttpChatApi.fromEnvironment() {
@@ -133,6 +145,8 @@ class HttpChatApi implements ChatApi, ProviderStatusApi, VoiceDialogueApi {
 
   final Uri? endpoint;
   String? _token;
+  String? _memoryOwner;
+  bool _memoryConsent = false;
   final Map<String, HttpClient> _streams = {};
   static const _networkTimeout = Duration(seconds: 10);
 
@@ -234,6 +248,34 @@ class HttpChatApi implements ChatApi, ProviderStatusApi, VoiceDialogueApi {
   }
 
   @override
+  Future<String> memoryAccount() async {
+    if (_memoryOwner case final cached?) return cached;
+    final token = _token;
+    if (token == null) throw const ApiFailure('session');
+    final result = await _json('GET', '/v1/auth/me') as Map<String, dynamic>;
+    if (_token != token) throw const ApiFailure('session');
+    return _memoryOwner = result['id'] as String;
+  }
+
+  @override
+  void setMemoryConsent(String owner, bool allowed) {
+    if (_token != null && _memoryOwner == owner) _memoryConsent = allowed;
+  }
+
+  @override
+  Future<Object?> memoryRequest(
+    String owner,
+    String method,
+    String path, {
+    Map<String, Object?>? body,
+  }) {
+    if (_token == null || _memoryOwner != owner) {
+      throw const ApiFailure('session');
+    }
+    return _json(method, '/v1/memory$path', body: body);
+  }
+
+  @override
   Future<List<ProviderStatus>> providers() async {
     final data = await _json('GET', '/v1/providers') as List<dynamic>;
     return data
@@ -254,7 +296,10 @@ class HttpChatApi implements ChatApi, ProviderStatusApi, VoiceDialogueApi {
       authenticated: false,
     );
     if (!register) {
-      _token = (result as Map<String, dynamic>)['access_token'] as String;
+      final session = result as Map<String, dynamic>;
+      _memoryOwner = session['account_id'] as String?;
+      _memoryConsent = false;
+      _token = session['access_token'] as String;
     }
   }
 
@@ -264,6 +309,8 @@ class HttpChatApi implements ChatApi, ProviderStatusApi, VoiceDialogueApi {
       await _json('POST', '/v1/auth/logout');
     } finally {
       _token = null;
+      _memoryOwner = null;
+      _memoryConsent = false;
       for (final client in _streams.values) {
         client.close(force: true);
       }
@@ -373,6 +420,7 @@ class HttpChatApi implements ChatApi, ProviderStatusApi, VoiceDialogueApi {
           'tone': tone,
           'model': 'avenelle-mock',
           'target': 'mock',
+          'allow_memory': _memoryConsent,
           'voice_session': ?lease,
         },
       );

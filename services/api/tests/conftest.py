@@ -33,7 +33,7 @@ def client(database_env: None) -> Iterator[TestClient]:
     engine = make_engine(DatabaseSettings.from_env())
     try:
         with engine.begin() as connection:
-            connection.execute(text("TRUNCATE accounts, access_sessions, auth_rate_limits, conversations, messages, generations, provider_credentials, voice_sessions"))
+            connection.execute(text("TRUNCATE accounts, access_sessions, auth_rate_limits, conversations, messages, generations, provider_credentials, voice_sessions, memories, memory_operations, memory_settings"))
     finally:
         engine.dispose()
     with TestClient(app) as client:

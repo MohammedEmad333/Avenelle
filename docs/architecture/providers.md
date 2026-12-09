@@ -33,3 +33,7 @@ The repository tree did not declare a source license. Avenelle independently imp
 ## Native voice eligibility
 
 Voice-conversation turns accept only the mock text target. The PCM transport boundary has an in-memory mock. Google Gemini Live, OpenAI Realtime and other audio providers require separate proof for audio pricing, eligibility, retention and credentials, even when a text route qualifies. See the [dated voice comparison](voice.md#mode-comparison) and [ADR 0006](../adr/0006-realtime-voice-sessions.md).
+
+## Memory context
+
+Bounded approved synced memories may augment the mock provider's context in an opted-in conversation. Device-only records and unapproved proposals remain outside provider requests. Enabling a future external route requires separate agreement on memory sharing. See [memory architecture](memory.md).

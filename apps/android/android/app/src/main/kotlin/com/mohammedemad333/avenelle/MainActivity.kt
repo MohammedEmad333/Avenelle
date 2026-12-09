@@ -5,10 +5,12 @@ import io.flutter.embedding.engine.FlutterEngine
 
 class MainActivity : FlutterActivity() {
     private var voice: VoiceBridge? = null
+    private var memory: MemoryBridge? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         voice = VoiceBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        memory = MemoryBridge(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onResume() {
@@ -29,6 +31,8 @@ class MainActivity : FlutterActivity() {
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         voice?.close()
         voice = null
+        memory?.close()
+        memory = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

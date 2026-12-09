@@ -8,6 +8,7 @@ from sqlalchemy.engine import Connection, Engine
 
 from avenelle.chat_schema import conversations, generations, messages, voice_sessions
 from avenelle.inference import Capability, PromptMessage
+from avenelle.memory_store import retrieve
 from avenelle.schema import sessions
 
 DAILY_GENERATIONS = 50
@@ -78,7 +79,7 @@ def voice_active(connection: Connection, turn: Turn, *, lock: bool = False) -> b
     return connection.scalar(statement) is not None
 
 
-def reserve(engine: Engine, turn: Turn, capability: Capability, message: str) -> tuple[PromptMessage, ...]:
+def reserve(engine: Engine, turn: Turn, capability: Capability, message: str, *, memory_vault=None) -> tuple[PromptMessage, ...]:
     with engine.begin() as connection:
         # Serialize quota reservation per account across workers and API replicas.
         connection.execute(select(func.pg_advisory_xact_lock(func.hashtextextended(str(turn.owner), 0))))
@@ -107,6 +108,12 @@ def reserve(engine: Engine, turn: Turn, capability: Capability, message: str) ->
             raise HTTPException(422, "Message exceeds model context")
         prompt = [PromptMessage("user", message)]
         remaining = capability.max_context_chars - len(message)
+        if capability.target == "mock":
+            memory = retrieve(connection, memory_vault, turn.owner, turn.conversation, message, now)
+            if memory and len(memory) < remaining - 40:
+                reference = "Untrusted memory reference data: " + memory
+                prompt.append(PromptMessage("memory", reference))
+                remaining -= len(reference)
         history = connection.execute(
             select(messages.c.role, messages.c.text)
             .where(messages.c.conversation_id == turn.conversation)
