@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'chat_api.dart';
 import 'strings.dart';
+import 'voice.dart';
+import 'voice_widgets.dart';
 
 const _violet = Color(0xFFBCA6FF);
 const _teal = Color(0xFF76DEC9);
@@ -12,15 +14,17 @@ const _background = Color(0xFF111019);
 void main() => runApp(const AvenelleApp());
 
 class AvenelleApp extends StatefulWidget {
-  const AvenelleApp({super.key, this.api});
+  const AvenelleApp({super.key, this.api, this.voiceServices});
   final ChatApi? api;
+  final VoiceServices? voiceServices;
 
   @override
   State<AvenelleApp> createState() => _AvenelleAppState();
 }
 
-class _AvenelleAppState extends State<AvenelleApp> {
+class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   late final ChatApi _api = widget.api ?? HttpChatApi.fromEnvironment();
+  late final VoiceController _voice;
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _message = TextEditingController();
@@ -28,6 +32,9 @@ class _AvenelleAppState extends State<AvenelleApp> {
   final _messages = <ChatMessage>[];
   Conversation? _selected;
   bool _arabic = false;
+  bool _appResumed = true;
+  bool _drawerOpen = false;
+  bool _settingsOpen = false;
   bool _signedIn = false;
   bool _register = false;
   bool _loading = false;
@@ -46,7 +53,54 @@ class _AvenelleAppState extends State<AvenelleApp> {
   bool get _busy => _loading || _turn != null;
 
   @override
+  void initState() {
+    super.initState();
+    _voice = VoiceController(
+      widget.voiceServices ?? VoiceServices.android(),
+      _insertTranscript,
+    );
+    _voice.addListener(_refreshVoice);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  void _refreshVoice() {
+    if (mounted) setState(() {});
+  }
+
+  void _insertTranscript(String text) {
+    if (!mounted || !_signedIn) return;
+    final existing = _message.text;
+    final separator = existing.isEmpty || existing.endsWith(' ') ? '' : ' ';
+    final available = 4000 - existing.runes.length - separator.length;
+    if (available <= 0) return;
+    final combined =
+        existing + separator + String.fromCharCodes(text.runes.take(available));
+    _message.value = TextEditingValue(
+      text: combined,
+      selection: TextSelection.collapsed(offset: combined.length),
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _appResumed = state == AppLifecycleState.resumed;
+    _updateVoiceForeground();
+    // The Android mic permission prompt can make the app temporarily inactive.
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      unawaited(_voice.cancel());
+    }
+  }
+
+  void _updateVoiceForeground() =>
+      _voice.setForeground(_appResumed && !_drawerOpen && !_settingsOpen);
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _voice.removeListener(_refreshVoice);
+    _voice.dispose();
     _email.dispose();
     _password.dispose();
     _message.dispose();
@@ -61,6 +115,10 @@ class _AvenelleAppState extends State<AvenelleApp> {
 
   void _clearSession() {
     _sessionVersion++;
+    _drawerOpen = false;
+    _updateVoiceForeground();
+    unawaited(_voice.cancel(reset: true));
+    _voice.configure(const VoiceSettings());
     _password.clear();
     _message.clear();
     setState(() {
@@ -188,10 +246,11 @@ class _AvenelleAppState extends State<AvenelleApp> {
 
   Future<void> _send() async {
     final text = _message.text.trim();
-    if (_busy || text.isEmpty) return;
+    if (_busy || text.isEmpty || _voice.recognizing) return;
     final version = _sessionVersion;
     final id = generationId();
     var started = false;
+    String? completed;
     _message.clear();
     setState(() {
       _turn = id;
@@ -208,6 +267,9 @@ class _AvenelleAppState extends State<AvenelleApp> {
         if (event.kind == 'delta' && !_stopping) {
           setState(() => _delta += event.value);
         }
+        if (event.kind == 'done' && event.value == 'completed' && !_stopping) {
+          completed = _delta;
+        }
         if (event.kind == 'done' && event.value == 'cancelled') {
           setState(() => _notice = 'stopped');
         }
@@ -220,6 +282,13 @@ class _AvenelleAppState extends State<AvenelleApp> {
     } finally {
       if (mounted && version == _sessionVersion && _turn == id && !_stopping) {
         await _finish(chat: _selected, version: version, id: id);
+        if (mounted &&
+            version == _sessionVersion &&
+            _turn == null &&
+            completed != null &&
+            _voice.settings.autoSpeak) {
+          unawaited(_voice.play(completed));
+        }
       }
     }
   }
@@ -292,6 +361,9 @@ class _AvenelleAppState extends State<AvenelleApp> {
   }
 
   void _openSettings(BuildContext context) {
+    _settingsOpen = true;
+    _updateVoiceForeground();
+    unawaited(_voice.cancel(reset: true));
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -353,6 +425,8 @@ class _AvenelleAppState extends State<AvenelleApp> {
                       icon: const Icon(Icons.logout),
                       label: Text(tr('signOut')),
                     ),
+                    const SizedBox(height: 12),
+                    VoicePreferences(voice: _voice, arabic: _arabic),
                   ],
                 ],
               ),
@@ -360,7 +434,12 @@ class _AvenelleAppState extends State<AvenelleApp> {
           );
         },
       ),
-    );
+    ).whenComplete(() {
+      if (mounted) {
+        _settingsOpen = false;
+        _updateVoiceForeground();
+      }
+    });
   }
 
   Widget _settingsButton(BuildContext context) => IconButton(
@@ -518,7 +597,7 @@ class _AvenelleAppState extends State<AvenelleApp> {
     ),
   );
 
-  Widget _bubble(String role, String text) {
+  Widget _bubble(String role, String text, {bool playable = false}) {
     final user = role == 'user';
     return Align(
       alignment: user
@@ -542,6 +621,24 @@ class _AvenelleAppState extends State<AvenelleApp> {
             ),
             const SizedBox(height: 5),
             SelectableText(text),
+            if (!user && playable)
+              IconButton(
+                tooltip: tr(
+                  _voice.phase == VoicePhase.speaking
+                      ? 'voiceStopSpeech'
+                      : 'voicePlay',
+                ),
+                onPressed: _voice.phase == VoicePhase.speaking
+                    ? _voice.cancel
+                    : _voice.active
+                    ? null
+                    : () => _voice.play(text),
+                icon: Icon(
+                  _voice.phase == VoicePhase.speaking
+                      ? Icons.stop_circle_outlined
+                      : Icons.volume_up_outlined,
+                ),
+              ),
           ],
         ),
       ),
@@ -550,7 +647,8 @@ class _AvenelleAppState extends State<AvenelleApp> {
 
   Widget _chat(BuildContext context) {
     final rows = [
-      for (final item in _messages) _bubble(item.role, item.text),
+      for (final item in _messages)
+        _bubble(item.role, item.text, playable: true),
       if (_pending != null) _bubble('user', _pending!),
       if (_pending != null)
         _bubble('assistant', _delta.isEmpty ? tr('thinking') : _delta),
@@ -561,6 +659,11 @@ class _AvenelleAppState extends State<AvenelleApp> {
         actions: [_settingsButton(context)],
       ),
       drawer: _drawer(context),
+      onDrawerChanged: (open) {
+        _drawerOpen = open;
+        _updateVoiceForeground();
+        if (open) unawaited(_voice.cancel());
+      },
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
@@ -637,6 +740,7 @@ class _AvenelleAppState extends State<AvenelleApp> {
                             await _reloadConversations();
                           }),
                   ),
+                  VoiceStatus(voice: _voice, arabic: _arabic),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
@@ -653,7 +757,28 @@ class _AvenelleAppState extends State<AvenelleApp> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 4),
+                      if (_voice.phase == VoicePhase.listening)
+                        IconButton.filledTonal(
+                          tooltip: tr('voiceFinish'),
+                          onPressed: _voice.finishListening,
+                          icon: const Icon(Icons.mic_off),
+                        )
+                      else if (_voice.phase == VoicePhase.speaking)
+                        IconButton(
+                          tooltip: tr('voiceStopSpeech'),
+                          onPressed: _voice.cancel,
+                          icon: const Icon(Icons.volume_off),
+                        )
+                      else
+                        IconButton(
+                          tooltip: tr('voiceStart'),
+                          onPressed: _voice.active || _busy
+                              ? null
+                              : _voice.start,
+                          icon: const Icon(Icons.mic_none),
+                        ),
+                      const SizedBox(width: 4),
                       if (_turn != null)
                         IconButton.filledTonal(
                           tooltip: tr('stop'),
@@ -663,7 +788,7 @@ class _AvenelleAppState extends State<AvenelleApp> {
                       else
                         IconButton.filled(
                           tooltip: tr('send'),
-                          onPressed: _busy ? null : _send,
+                          onPressed: _busy || _voice.recognizing ? null : _send,
                           icon: const Icon(Icons.arrow_upward),
                         ),
                     ],

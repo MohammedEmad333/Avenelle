@@ -9,6 +9,7 @@ Accepted decisions are historical records. Do not silently rewrite an accepted d
 | [0001](0001-android-first-hybrid-architecture.md) | Android-first hybrid AI architecture | Accepted |
 | [0002](0002-postgresql-authentication.md) | PostgreSQL and revocable authentication sessions | Accepted |
 | [0003](0003-provider-streaming-architecture.md) | Independent provider interfaces and streaming chat | Accepted |
+| [0004](0004-android-voice-lifecycle.md) | Android speech and foreground audio lifecycle | Accepted |
 
 ## Status definitions
 

@@ -100,17 +100,16 @@ Routing decisions and provider failures should be observable without exposing cr
 
 ## 4. Voice architecture
 
-Both push-to-talk and real-time voice are product requirements.
+Both push-to-talk and real-time voice are product requirements. Android push-to-talk and installed-voice playback are implemented. The [voice architecture](voice.md) documents capability checks, foreground audio lifecycle, and test coverage.
 
 ### Push-to-talk
 
-1. The user explicitly activates the microphone.
-2. Android captures speech for the active request.
-3. Speech recognition produces text.
-4. The assistant processes the request through the backend.
-5. Text is streamed to the application.
-6. Text-to-speech produces the spoken response.
-7. The user can stop playback or cancel the request.
+1. The user taps the microphone and grants Android permission if prompted.
+2. The on-device recognizer captures one foreground utterance in the selected Arabic or English locale.
+3. Supported engines send partial results. Final text becomes an editable composer draft.
+4. When the user sends the draft, the chat API streams the assistant reply.
+5. The user can play a saved assistant message, or enable playback of completed replies using an installed local voice.
+6. Stop, navigation, app pause, audio-focus loss during playback, and sign-out release the applicable speech resources.
 
 ### Real-time voice
 

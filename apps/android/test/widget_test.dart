@@ -5,6 +5,8 @@ import 'package:avenelle/main.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'voice_fakes.dart';
+
 class TestChatApi implements ChatApi {
   final List<Conversation> chats = [
     const Conversation('known', 'Previous chat'),
@@ -88,7 +90,9 @@ void main() {
     tester,
   ) async {
     final api = TestChatApi();
-    await tester.pumpWidget(AvenelleApp(api: api));
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
     expect(find.text('Your AI. Your world. Your companion.'), findsOneWidget);
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
@@ -111,7 +115,9 @@ void main() {
     'starts a conversation, renders streamed text and stops generation',
     (tester) async {
       final api = TestChatApi();
-      await tester.pumpWidget(AvenelleApp(api: api));
+      await tester.pumpWidget(
+        AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+      );
       await enterCredentials(tester);
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
@@ -141,7 +147,9 @@ void main() {
     tester,
   ) async {
     final api = TestChatApi()..offline = true;
-    await tester.pumpWidget(AvenelleApp(api: api));
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
     await enterCredentials(tester);
     expect(find.textContaining('Connection unavailable'), findsOneWidget);
     await tester.tap(find.byTooltip('Settings'));
@@ -157,7 +165,9 @@ void main() {
     tester,
   ) async {
     final api = TestChatApi()..deferredCreate = Completer<Conversation>();
-    await tester.pumpWidget(AvenelleApp(api: api));
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
     await enterCredentials(tester);
     await tester.enterText(find.byKey(const Key('composer')), 'Old request');
     await tester.tap(find.byTooltip('Send message'));
