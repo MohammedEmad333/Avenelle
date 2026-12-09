@@ -23,10 +23,7 @@ class AvenelleApp extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFF111019),
         useMaterial3: true,
       ),
-      supportedLocales: const [
-        Locale('en'),
-        Locale('ar'),
-      ],
+      supportedLocales: const [Locale('en'), Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       home: const AvenelleHomePage(),
     );
@@ -39,10 +36,7 @@ class AvenelleHomePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Avenelle'),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text('Avenelle'), centerTitle: true),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
