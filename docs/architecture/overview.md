@@ -47,9 +47,15 @@ The backend must not trust model-generated tool arguments or client-supplied own
 
 ### Durable storage
 
-PostgreSQL is the proposed authoritative store for accounts, conversations, messages, and synchronized memory.
+PostgreSQL is the authoritative store for accounts and access sessions. Conversations, messages, and synchronized memory will use dedicated tables when their APIs are implemented.
 
-Redis may be introduced for short-lived coordination, rate limiting, and transient session state where required. It must not become the authoritative store for conversations or durable memories.
+PostgreSQL also coordinates authentication rate limits across API instances. Redis remains an option for later transient coordination. See [ADR 0002](../adr/0002-postgresql-authentication.md) for session storage, migration ownership, and trade-offs.
+
+### Backend foundation
+
+Alembic controls schema upgrades and downgrades. The API validates environment configuration at startup and uses a bounded PostgreSQL connection pool. The liveness probe checks the API process. The readiness probe connects to PostgreSQL and checks the expected Alembic revision and authentication tables.
+
+Registration stores an Argon2id password hash. Login creates an opaque access token and persists only its SHA-256 digest. Authenticated routes resolve the account from the session, and logout removes the session presented by the caller. The checked-in [OpenAPI contract](../../packages/contracts/openapi.json) is compared with the live FastAPI schema in CI.
 
 ## 3. Hybrid AI architecture
 

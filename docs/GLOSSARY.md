@@ -2,22 +2,28 @@
 
 Project terminology is listed alphabetically. Keep definitions concise and use the same terms consistently in code, APIs, UI, and documentation.
 
-- **FastAPI:** The Python web framework used for Avenelle's independent backend.
-- **Health Check:** A lightweight API endpoint that reports process liveness or service readiness.
+- **Access Session:** A server-side record binding a short-lived bearer token digest to an account and expiry.
+- **Account:** An Avenelle identity identified by a UUID and registered with an email address and password.
 - **Action Engine:** The controlled subsystem that validates, authorizes, and executes supported Android or backend actions.
 - **AI Brain:** The orchestration layer responsible for conversation context, reasoning requests, planning, and tool selection. It is not an individual model.
+- **Alembic:** The tool that versions and applies changes to the PostgreSQL schema.
 - **Android Companion:** Avenelle's primary Android application.
+- **Argon2id:** The memory-hard algorithm used to hash account passwords with a per-password salt.
 - **Avatar:** The visual representation of the Avenelle assistant, including its animation and presentation states.
+- **Bearer Token:** An opaque credential sent in the HTTP Authorization header. Its holder can use the corresponding access session until expiry or revocation.
 - **Cloud Inference:** AI processing performed by a remote model provider.
 - **Conversation:** A sequence of user and assistant messages. Conversation history is not automatically a durable memory.
+- **FastAPI:** The Python web framework used for Avenelle's independent backend.
+- **Health Check:** A lightweight API endpoint that reports process liveness or service readiness.
 - **Hybrid AI:** An architecture that combines cloud inference with selected on-device capabilities.
 - **Inference:** Processing input through an AI model to produce an output.
 - **Local Cache:** Encrypted application data retained temporarily on the Android device for performance or offline access.
 - **Long-Term Memory:** User-approved information retained for use in later conversations or tasks.
-- **Memory Synchronization:** The process of securely reconciling authorized local memory changes with the cloud store.
 - **MCP (Model Context Protocol):** A protocol for connecting AI applications to external tools and data sources.
+- **Memory Synchronization:** The process of securely reconciling authorized local memory changes with the cloud store.
 - **On-Device Inference:** AI processing performed locally on the Android device.
 - **Provider Adapter:** A replaceable implementation that connects Avenelle to an AI, speech, or voice provider.
+- **Rate Limit:** An authentication attempt budget per client address and account email in a one-minute window shared across API instances.
 - **Real-Time Voice:** An explicitly initiated, bidirectional conversational audio session.
 - **SSE (Server-Sent Events):** An HTTP streaming mechanism for delivering incremental server-to-client events, such as text deltas.
 - **Tenant Isolation:** The security boundary that prevents one user's data from being accessed by another user.

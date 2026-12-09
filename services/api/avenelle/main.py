@@ -1,10 +1,63 @@
-from fastapi import FastAPI
+import logging
+from collections.abc import AsyncIterator, Awaitable, Callable
+from contextlib import asynccontextmanager
+from secrets import token_urlsafe
+
+from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy import select, text
+from sqlalchemy.exc import OperationalError, SQLAlchemyError, TimeoutError
+
+from avenelle.auth import password_hasher, router
+from avenelle.config import Settings
+from avenelle.database import make_engine
+from avenelle.schema import accounts, rate_limits, sessions
+
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    settings = Settings.from_env()
+    app.state.settings = settings
+    app.state.dummy_password_hash = password_hasher.hash(token_urlsafe(32))
+    engine = make_engine(settings.database)
+    app.state.engine = engine
+    try:
+        yield
+    finally:
+        engine.dispose()
+
 
 app = FastAPI(
     title="Avenelle API",
-    version="0.1.0",
+    version="0.2.0",
     description="Independent backend for the Avenelle Android companion.",
+    lifespan=lifespan,
 )
+app.include_router(router)
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, __: RequestValidationError) -> JSONResponse:
+    return JSONResponse({"detail": "Invalid request"}, status_code=422)
+
+
+@app.middleware("http")
+async def handle_errors(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+    try:
+        response = await call_next(request)
+    except (OperationalError, TimeoutError):
+        logger.warning("Database unavailable")
+        response = JSONResponse({"detail": "Service unavailable"}, status_code=503)
+    except Exception:  # noqa: BLE001 - Keep request failures and credentials out of server traces.
+        logger.error("Unhandled request failure")
+        response = JSONResponse({"detail": "Internal server error"}, status_code=500)
+
+    if request.url.path.startswith("/v1/auth/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 @app.get("/health/live", tags=["health"])
@@ -13,7 +66,21 @@ def live() -> dict[str, str]:
     return {"status": "alive"}
 
 
-@app.get("/health/ready", tags=["health"])
-def ready() -> dict[str, str]:
-    """Report readiness for the initial stateless foundation service."""
-    return {"status": "ready"}
+@app.get(
+    "/health/ready",
+    tags=["health"],
+    responses={503: {"model": dict[str, str], "description": "Database or schema unavailable"}},
+)
+def ready(request: Request, response: Response) -> dict[str, str]:
+    """Probe PostgreSQL and the authentication schema."""
+    try:
+        with request.app.state.engine.connect() as connection:
+            revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
+            if revision == "0001_accounts_sessions":
+                for table in (accounts, sessions, rate_limits):
+                    connection.execute(select(table).limit(0))
+                return {"status": "ready"}
+    except SQLAlchemyError:
+        pass
+    response.status_code = 503
+    return {"status": "unavailable"}
