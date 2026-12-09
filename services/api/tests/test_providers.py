@@ -74,7 +74,7 @@ def test_discovery_uses_fixed_google_origin_and_separate_header():
     assert asyncio.run(TextAdapter("gemini", transport=httpx2.MockTransport(handler)).discover("synthetic")) == []
 
 
-@pytest.mark.parametrize("condition", ["stale", "unknown", "audio", "other_account", "other_revision", "privacy", "paid", "route"])
+@pytest.mark.parametrize("condition", ["stale", "unknown", "audio", "other_account", "other_revision", "privacy", "paid", "route", "malformed"])
 def test_ineligible_request_never_contacts_network(condition):
     changes = {
         "stale": {"expires_at": datetime.now(UTC) - timedelta(seconds=1)},
@@ -84,6 +84,7 @@ def test_ineligible_request_never_contacts_network(condition):
         "other_revision": {"credential_revision": "rotated"},
         "privacy": {"privacy_approved": False},
         "paid": {"zero_price": False},
+        "malformed": {"billing_verified": "unknown"},
         "route": {"openrouter_endpoint": None},
     }
 

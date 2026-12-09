@@ -59,7 +59,7 @@ class Eligibility:
         if provider == "openrouter":
             route_verified = bool(
                 self.openrouter_endpoint and MODEL_ID.fullmatch(self.openrouter_endpoint)
-                and ".." not in self.openrouter_endpoint and model.zero_price_text
+                and ".." not in self.openrouter_endpoint and model.zero_price_text is True
             )
         else:
             route_verified = self.openrouter_endpoint is None
@@ -69,9 +69,9 @@ class Eligibility:
             and self.capability == "text"
             and self.checked_at <= now < self.expires_at
             and self.expires_at - self.checked_at <= MAX_EVIDENCE_AGE
-            and self.billing_verified
-            and self.privacy_approved
-            and self.zero_price
+            and self.billing_verified is True
+            and self.privacy_approved is True
+            and self.zero_price is True
             and route_verified
         )
 

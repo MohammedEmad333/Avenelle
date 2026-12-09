@@ -1,7 +1,7 @@
 # ADR 0005 — Provider eligibility and credential ownership
 
 **Date:** 2026-12-09  
-**Status:** Proposed
+**Status:** Accepted
 
 ## Context
 
