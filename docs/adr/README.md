@@ -6,7 +6,7 @@ Accepted decisions are historical records. Do not silently rewrite an accepted d
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0001](0001-android-first-hybrid-architecture.md) | Android-first hybrid AI architecture | Proposed |
+| [0001](0001-android-first-hybrid-architecture.md) | Android-first hybrid AI architecture | Accepted |
 
 ## Status definitions
 
