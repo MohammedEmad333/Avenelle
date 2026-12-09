@@ -1,0 +1,1 @@
+"""Avenelle API package."""

@@ -1,7 +1,7 @@
 # ADR 0001: Android-First Hybrid AI Architecture
 
 - **Date:** 2026-12-09
-- **Status:** Proposed
+- **Status:** Accepted
 - **Decision owners:** Avenelle project owner
 
 ## Context
@@ -12,7 +12,7 @@ The architecture should combine cloud intelligence with selected on-device capab
 
 Existing repositories may provide reusable patterns, but any code reuse requires ownership, license, dependency, and security review.
 
-## Proposed decision
+## Decision
 
 1. Build the Android application with Flutter and use Kotlin for native Android integrations when required.
 2. Build an independent FastAPI backend.
@@ -26,6 +26,12 @@ Existing repositories may provide reusable patterns, but any code reuse requires
 10. Require explicit authorization and confirmation for sensitive Android actions.
 11. Keep inference credentials outside the Android application binary.
 12. Exclude unrestricted shell execution, arbitrary model-generated code execution, and self-modifying application code from the MVP.
+
+## Rationale
+
+This approach preserves an independent product lifecycle while reusing proven implementation patterns from the owner's repositories. Flutter supports rapid Android UI development, Kotlin remains available for native platform features, and FastAPI provides a replaceable service boundary for inference, memory, and actions.
+
+The hybrid model avoids making basic selected capabilities entirely dependent on connectivity without assuming that a phone can run every advanced model locally.
 
 ## Alternatives considered
 
