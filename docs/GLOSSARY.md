@@ -9,6 +9,7 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 - **Alembic:** The tool that versions and applies changes to the PostgreSQL schema.
 - **Android Companion:** Avenelle's primary Android application.
 - **Argon2id:** The memory-hard algorithm used to hash account passwords with a per-password salt.
+- **Audio Focus:** Android coordination that allows an app to play audio and signals when it should stop or yield to another app.
 - **Avatar:** The visual representation of the Avenelle assistant, including its animation and presentation states.
 - **Bearer Token:** An opaque credential sent in the HTTP Authorization header. Its holder can use the corresponding access session until expiry or revocation.
 - **Cloud Inference:** AI processing performed by a remote model provider.
@@ -19,6 +20,7 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 - **Health Check:** A lightweight API endpoint that reports process liveness or service readiness.
 - **Hybrid AI:** An architecture that combines cloud inference with selected on-device capabilities.
 - **Inference:** Processing input through an AI model to produce an output.
+- **Installed Voice:** An Android TTS engine voice for a specific locale. Avenelle uses voices the engine marks as local and installed.
 - **Local Cache:** Encrypted application data retained temporarily on the Android device for performance or offline access.
 - **Long-Term Memory:** User-approved information retained for use in later conversations or tasks.
 - **MCP (Model Context Protocol):** A protocol for connecting AI applications to external tools and data sources.
@@ -26,6 +28,8 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 - **Mock Provider:** The built-in adapter that streams synthetic responses for development and tests.
 - **Model Capability Registry:** The API catalog of model IDs, execution targets, streaming support, limits, and maximum cost.
 - **On-Device Inference:** AI processing performed locally on the Android device.
+- **On-Device Recognition:** Speech-to-text through the Android on-device service with an installed model. Avenelle does not fall back to the default network-capable recognizer.
+- **Partial Transcript:** Interim recognition text shown during capture and replaced by the final result.
 - **Provider Adapter:** A replaceable implementation that connects Avenelle to an AI, speech, or voice provider.
 - **Rate Limit:** An authentication attempt budget per client address and account email in a one-minute window shared across API instances.
 - **Real-Time Voice:** An explicitly initiated, bidirectional conversational audio session.
@@ -33,7 +37,7 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 - **SSE (Server-Sent Events):** An HTTP streaming mechanism for delivering incremental server-to-client events, such as text deltas.
 - **Tenant Isolation:** The security boundary that prevents one user's data from being accessed by another user.
 - **TTS (Text-to-Speech):** Conversion of text into spoken audio.
-- **Voice Session:** A user-initiated period during which microphone capture and audio interaction are active.
+- **Voice Session:** One foreground recognition or speech playback operation tracked by an ID and lifecycle state.
 - **WebRTC:** A real-time communication technology that can carry low-latency audio and media.
 - **WebSocket:** A persistent, bidirectional communication protocol suitable for interactive streaming.
 

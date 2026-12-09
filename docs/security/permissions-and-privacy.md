@@ -32,6 +32,14 @@
 - Any future audio retention feature requires a separate documented purpose, retention period, and explicit opt-in.
 - Transcripts are conversation data and follow conversation retention controls.
 
+### Implemented Android voice flow
+
+- A visible microphone control initiates permission and capture. The UI shows microphone startup, listening, and transcription, and permits cancellation. Tab or app navigation, sign-out, and unsupported lifecycle states release audio.
+- Avenelle uses Android's on-device recognizer and filters network-required or uninstalled TTS voices. Recognition, raw audio, and local TTS requests stay out of the backend. The composer sends a transcript only after the user reviews and submits it.
+- The app keeps interim transcripts and voice settings in memory, and neither the app nor backend logs raw audio or interim speech text. Submitted messages follow ordinary chat storage rules.
+- The installed OS speech service and installed TTS engine are trusted platform components. Their capabilities and privacy behavior vary by vendor. The project does not enable a network fallback or paid speech provider.
+- Playback is opt-in per message or through the automatic playback setting. The assistant identifies as an AI tool. Voice interaction adds no relationship framing, dependency incentives, or engagement targets.
+
 ## 4. Memory
 
 - Durable memories require user approval or an explicitly enabled, understandable memory policy.

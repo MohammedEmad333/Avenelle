@@ -41,6 +41,7 @@ Technology selections remain subject to implementation validation and the releva
 ## Documentation
 
 - [Architecture overview](docs/architecture/overview.md)
+- [Android voice interaction](docs/architecture/voice.md)
 - [Repository setup checklist](docs/REPOSITORY_SETUP.md)
 - [Glossary](docs/GLOSSARY.md)
 - [Architecture Decision Records](docs/adr/README.md)
@@ -49,7 +50,7 @@ Technology selections remain subject to implementation validation and the releva
 
 ## Development status
 
-Early development. The Android app supports English and Arabic sign-in, conversation history, and streaming chat with the built-in mock adapter. The independent FastAPI backend persists conversations, short-lived sessions, and generation usage in PostgreSQL. Real inference providers, voice, memory, and Android actions are roadmap items.
+Early development. The Android app supports English and Arabic sign-in, conversation history, streaming mock chat, on-device push-to-talk on supported Android devices, and playback through installed local Android voices. The independent FastAPI backend persists conversations, short-lived sessions, and generation usage in PostgreSQL. Real inference providers, bidirectional voice, memory, and Android actions are roadmap items.
 
 No production deployment, paid service activation, or public release is authorized by this status.
 
@@ -69,7 +70,7 @@ flutter build apk --debug
 flutter run --dart-define=AVENELLE_API_URL=http://10.0.2.2:8000
 ```
 
-Start the development backend first. The Android emulator reaches the host at `10.0.2.2`. On a USB-connected device, run `adb reverse tcp:8000 tcp:8000` and use `http://127.0.0.1:8000` in the Dart define. Release builds require an HTTPS API address. Sign up with synthetic credentials in development. Settings let you change language and assistant tone for the current app run.
+Start the development backend first. The Android emulator reaches the host at `10.0.2.2`. On a USB-connected device, run `adb reverse tcp:8000 tcp:8000` and use `http://127.0.0.1:8000` in the Dart define. Release builds require an HTTPS API address. Sign up with synthetic credentials in development. Settings let you change the interface language and assistant tone. Voice settings select Arabic or English speech, an installed local voice, and playback rate and pitch. Automatic playback defaults to off. Tap the microphone to request permission and start a foreground utterance. Review the final transcript before sending.
 
 ### Backend
 
