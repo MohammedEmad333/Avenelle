@@ -6,6 +6,7 @@ class FakeVoice implements SpeechRecognition, SpeechSynthesis, VoiceDiscovery {
   final events = StreamController<VoiceEvent>.broadcast(sync: true);
   late final ports = VoiceServices(this, this, this, events.stream);
   bool permission = true;
+  bool recognitionSupported = true;
   Completer<bool>? deferredPermission;
   String? failure;
   int permissionRequests = 0;
@@ -69,5 +70,5 @@ class FakeVoice implements SpeechRecognition, SpeechSynthesis, VoiceDiscovery {
   }
 
   @override
-  Future<bool> supportsOnDeviceRecognition() async => true;
+  Future<bool> supportsOnDeviceRecognition() async => recognitionSupported;
 }

@@ -29,6 +29,14 @@ void main() {
     expect(controller.phase, VoicePhase.denied);
   });
 
+  test('unsupported devices do not prompt for microphone permission', () async {
+    platform.recognitionSupported = false;
+    await controller.start();
+    expect(platform.permissionRequests, 0);
+    expect(platform.starts, 0);
+    expect(controller.failure, 'voiceUnsupported');
+  });
+
   test('one session yields partial and final Arabic drafts', () async {
     platform.deferredPermission = Completer<bool>();
     controller.configure(const VoiceSettings(language: 'ar-SA'));
@@ -64,6 +72,8 @@ void main() {
   test('a permission result cannot start capture while backgrounded', () async {
     platform.deferredPermission = Completer<bool>();
     final result = controller.start();
+    await Future<void>.value();
+    expect(platform.permissionRequests, 1);
     controller.setForeground(false);
     platform.deferredPermission!.complete(true);
     await result;

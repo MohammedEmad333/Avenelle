@@ -145,6 +145,16 @@ class VoiceController extends ChangeNotifier {
     if (active || !_foreground) return;
     final id = _begin(VoicePhase.permission);
     try {
+      final available = await services.discovery.supportsOnDeviceRecognition();
+      if (_active != id) return;
+      if (!_foreground) {
+        _finish(VoicePhase.stopped);
+        return;
+      }
+      if (!available) {
+        _fail(const VoiceFailure('voiceUnsupported'));
+        return;
+      }
       final allowed = await services.recognition.requestPermission();
       if (_active != id) return;
       if (!allowed) {

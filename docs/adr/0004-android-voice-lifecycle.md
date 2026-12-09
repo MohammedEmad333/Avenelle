@@ -20,8 +20,8 @@ Use a single active operation per controller and enforce mutual exclusion at the
 |---|---|
 | Android default `SpeechRecognizer` | Broad device compatibility. The default recognizer may send audio to a service and the offline preference is advisory. It does not meet the initial local-only policy. |
 | Native on-device recognition and TextToSpeech through Kotlin | APIs ship with Android and add no speech package dependencies. Model availability and dialect quality depend on OEM engines and installed packs. TTS voice and focus APIs let the app filter network-required voices and stop on interruptions. The bridge requires Android-specific maintenance. |
-| Flutter `speech_to_text` 7.5.0 | September 2026 release, BSD 3-Clause. Useful for short utterances and a Dart interface. The app still needs native support for an installed-model check, explicit on-device creation, and the selected teardown policy. |
-| Flutter `flutter_tts` 4.2.5 | January 2026 release, MIT. Useful for cross-platform synthesis, including voices and playback settings. Local-voice eligibility, focus handling, and lifecycle coordination would still need app policy. |
+| Flutter `speech_to_text` 7.5.0 | September 2026 release, BSD 3-Clause. Uses the on-device recognizer when requested and supported, but can create the default recognizer when on-device recognition is unavailable. Its locale discovery reports supported local languages. Avenelle requires a fail-closed installed-model check and its own teardown policy. |
+| Flutter `flutter_tts` 4.2.5 | January 2026 release, MIT. Exposes voices, installed-language checks, rate, pitch, and an Android audio-focus request. Its Android focus listener does not suspend playback on focus changes. Avenelle needs local-voice policy and coordinated teardown across recognition and playback. |
 | Bundled offline speech models | Could cover devices without a compatible Android service. Bundled recognition or synthesis introduces licensing review for engines and individual models, download size, CPU and battery costs, and separate Arabic and English quality validation. |
 
 ## Consequences and risks
