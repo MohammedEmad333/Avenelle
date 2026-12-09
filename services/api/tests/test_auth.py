@@ -1,4 +1,5 @@
 import hashlib
+from dataclasses import replace
 from datetime import timedelta
 from uuid import uuid4
 
@@ -134,3 +135,15 @@ def test_auth_cache_control_uses_request_path(client: TestClient) -> None:
     response = client.get("/v1/auth/me", headers={"Host": "["})
     assert response.status_code == 401
     assert response.headers["Cache-Control"] == "no-store"
+
+
+
+def test_public_registration_stays_disabled(client: TestClient) -> None:
+    original = app.state.settings
+    app.state.settings = replace(original, registration_enabled=False)
+    try:
+        response = signup(client, "disabled@example.com")
+        assert response.status_code == 403
+        assert response.json() == {"detail": "Registration disabled"}
+    finally:
+        app.state.settings = original

@@ -1,8 +1,8 @@
 from alembic import context
 
+from avenelle.chat_schema import metadata
 from avenelle.config import DatabaseSettings
 from avenelle.database import make_engine
-from avenelle.schema import metadata
 
 
 def run_migrations() -> None:

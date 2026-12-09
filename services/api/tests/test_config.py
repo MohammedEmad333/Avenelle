@@ -30,6 +30,7 @@ def test_production_requires_ca_and_disallows_dsn_overrides(monkeypatch, tmp_pat
     ca.write_text("Test fixture to check connection settings")
     monkeypatch.setenv("AVENELLE_DB_SSL_ROOT_CERT", str(ca))
     settings = Settings.from_env()
+    assert not settings.registration_enabled
     engine = make_engine(settings.database)
     try:
         captured = {}

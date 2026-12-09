@@ -39,6 +39,7 @@ class Settings:
     database: DatabaseSettings
     rate_limit_secret: bytes = field(repr=False)
     session_ttl_seconds: int
+    registration_enabled: bool
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -55,4 +56,4 @@ class Settings:
             raise RuntimeError("AVENELLE_SESSION_TTL_SECONDS must be an integer") from None
         if not 60 <= ttl <= 900:
             raise RuntimeError("AVENELLE_SESSION_TTL_SECONDS must be between 60 and 900")
-        return cls(database, secret, ttl)
+        return cls(database, secret, ttl, registration_enabled=environ.get("AVENELLE_ENV") != "production")
