@@ -14,9 +14,9 @@ Avenelle is an independent, Android-first hybrid AI companion and personal assis
 - Explicit authorization for sensitive Android actions.
 - No unrestricted model-generated code execution.
 
-## Proposed technology
+## Technology
 
-| Component | Proposed technology |
+| Component | Technology |
 |---|---|
 | Android application | Flutter / Dart |
 | Native Android integrations | Kotlin |
@@ -49,6 +49,59 @@ Technology selections remain subject to implementation validation and the releva
 
 ## Development status
 
-Early development. Architecture ADR 0001 is accepted. The initial Flutter shell and FastAPI health endpoints are implemented; authentication, inference, voice, memory, and Android actions remain future work.
+Early development. The Android shell and FastAPI backend include PostgreSQL-backed registration, login, session revocation, and account-scoped identity. AI inference, voice, memory, and Android actions are roadmap items.
 
 No production deployment, paid service activation, or public release is authorized by this status.
+
+## Development
+
+### Android
+
+Use Flutter 3.50.1 and an Android SDK. The debug application ID is `com.mohammedemad333.avenelle`.
+
+```sh
+cd apps/android
+flutter pub get
+dart format --output=none --set-exit-if-changed lib test
+flutter analyze
+flutter test
+flutter build apk --debug
+```
+
+### Backend
+
+Use Python 3.12 and PostgreSQL 17. Create a dedicated Avenelle development database and role. In `services/api`, install the pinned dependencies and set the variables shown in `.env.example`. Load local configuration into the environment before running Alembic or Uvicorn.
+
+```sh
+cd services/api
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+export AVENELLE_ENV=development
+export AVENELLE_RATE_LIMIT_SECRET="$(openssl rand -hex 32)"
+# Export AVENELLE_DATABASE_URL using the format postgresql+psycopg://USER:PASSWORD@HOST:PORT/DB.
+alembic upgrade head
+uvicorn avenelle.main:app --no-access-log --no-proxy-headers
+```
+
+`GET /health/live` reports process liveness. `GET /health/ready` returns HTTP 503 until PostgreSQL and the expected migration are available.
+
+Register through `POST /v1/auth/register`, then sign in through `POST /v1/auth/login`. Pass the returned token in `Authorization: Bearer <token>` for `GET /v1/auth/me` and `POST /v1/auth/logout`. The versioned [OpenAPI snapshot](packages/contracts/openapi.json) describes fields, statuses, and rate-limit responses.
+
+Use a **disposable** PostgreSQL instance for integration tests. The suite applies and reverses the schema, clears test rows, and creates a temporary PostgreSQL role to exercise runtime permissions. Use the test instance administrator for this suite.
+
+```sh
+# Set AVENELLE_TEST_DATABASE_URL to the disposable database, separate from AVENELLE_DATABASE_URL.
+python -m pip install -r requirements-dev.txt
+ruff check .
+PYTHONPATH=. pytest -q
+pip-audit --disable-pip --no-deps -r requirements.txt
+```
+
+Regenerate the checked-in API contract after an intentional contract change:
+
+```sh
+PYTHONPATH=. python -c 'import json; from avenelle.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))' > ../../packages/contracts/openapi.json
+```
+
+Production operators use a dedicated migration role and a restricted API runtime role. See [permissions and privacy](docs/security/permissions-and-privacy.md) for TLS, proxy trust, grants, and session policy.
