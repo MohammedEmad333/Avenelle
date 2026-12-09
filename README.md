@@ -49,6 +49,6 @@ Technology selections remain subject to implementation validation and the releva
 
 ## Development status
 
-Early development. The initial architecture is proposed and must be reviewed before implementation decisions are treated as accepted.
+Early development. Architecture ADR 0001 is accepted. The initial Flutter shell and FastAPI health endpoints are implemented; authentication, inference, voice, memory, and Android actions remain future work.
 
 No production deployment, paid service activation, or public release is authorized by this status.
