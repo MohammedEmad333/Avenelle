@@ -11,7 +11,7 @@ Accepted decisions are historical records. Do not silently rewrite an accepted d
 | [0003](0003-provider-streaming-architecture.md) | Independent provider interfaces and streaming chat | Accepted |
 | [0004](0004-android-voice-lifecycle.md) | Android speech and foreground audio lifecycle | Accepted |
 | [0005](0005-provider-eligibility-and-credentials.md) | Provider eligibility and credential ownership | Accepted |
-| [0006](0006-realtime-voice-sessions.md) | Conversational voice leases and audio transport boundaries | Proposed |
+| [0006](0006-realtime-voice-sessions.md) | Conversational voice leases and audio transport boundaries | Accepted |
 
 ## Status definitions
 

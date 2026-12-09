@@ -1,7 +1,7 @@
 # ADR 0006 — Conversational voice leases and audio transport boundaries
 
 **Date:** 2026-12-09  
-**Status:** Proposed
+**Status:** Accepted
 
 ## Context
 
