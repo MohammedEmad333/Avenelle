@@ -1,6 +1,6 @@
 # Avenelle Architecture Overview
 
-**Status:** Proposed  
+**Status:** Accepted (ADR 0001)  
 **Product:** Avenelle  
 **Tagline:** Your AI. Your world. Your companion.
 
