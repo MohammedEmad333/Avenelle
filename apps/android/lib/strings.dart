@@ -85,6 +85,71 @@ const _translations = <String, (String, String)>{
     'تعذّر إكمال الرد. حاول مجددًا.',
   ),
   'server': ('Something went wrong. Try again.', 'حدث خطأ. حاول مجددًا.'),
+  'voiceStart': ('Start microphone', 'تشغيل الميكروفون'),
+  'voiceFinish': ('Finish recording', 'إنهاء التسجيل'),
+  'voiceCancel': ('Cancel voice session', 'إلغاء الجلسة الصوتية'),
+  'voicePlay': ('Play assistant message', 'تشغيل رسالة المساعدة'),
+  'voiceStopSpeech': ('Stop speech', 'إيقاف القراءة الصوتية'),
+  'voicePermission': ('Microphone permission needed', 'يلزم إذن الميكروفون'),
+  'voiceStarting': (
+    'Starting on-device microphone…',
+    'جارٍ تشغيل الميكروفون على الجهاز…',
+  ),
+  'voiceListening': ('Listening on this device', 'جارٍ الاستماع على الجهاز'),
+  'voiceTranscribing': (
+    'Transcribing on this device…',
+    'جارٍ تحويل الكلام إلى نص على الجهاز…',
+  ),
+  'voiceSpeaking': ('Speaking', 'جارٍ تشغيل الصوت'),
+  'voiceStopped': ('Voice stopped', 'توقّف الصوت'),
+  'voiceDenied': (
+    'Microphone permission was denied. You can keep typing.',
+    'لم يُمنح إذن الميكروفون. يمكنك متابعة الكتابة.',
+  ),
+  'voiceOffline': (
+    'The Android speech service reported a network error. You can keep typing.',
+    'أبلغت خدمة الصوت في أندرويد عن خطأ في الشبكة. يمكنك متابعة الكتابة.',
+  ),
+  'voiceUnsupported': (
+    'On-device speech is unavailable on this device.',
+    'خدمة الصوت على الجهاز غير متاحة على هذا الهاتف.',
+  ),
+  'voiceLanguage': (
+    'This language or voice is unavailable. Check Android speech settings.',
+    'اللغة أو الصوت غير متاح. تحقّق من إعدادات الصوت في أندرويد.',
+  ),
+  'voiceNoMatch': (
+    'No speech was recognized. Try again or type your message.',
+    'لم يتم التعرّف على الكلام. حاول مجددًا أو اكتب رسالتك.',
+  ),
+  'voiceInterrupted': ('Voice was interrupted.', 'انقطع الصوت.'),
+  'voiceBusy': ('Another voice session is active.', 'توجد جلسة صوتية نشطة.'),
+  'voiceTimeout': (
+    'The voice session took too long.',
+    'استغرقت الجلسة الصوتية وقتًا طويلًا.',
+  ),
+  'voiceError': (
+    'The Android speech service could not complete this request.',
+    'تعذّر على خدمة الصوت في أندرويد إكمال الطلب.',
+  ),
+  'voiceSettings': ('Voice', 'الصوت'),
+  'voicePrivacy': (
+    'Recognition stays on this device. Review the draft before sending it to Avenelle.',
+    'يتم التعرّف على الكلام على الجهاز. راجع المسوّدة قبل إرسالها إلى أفينيل.',
+  ),
+  'voiceLanguageLabel': ('Speech language', 'لغة الصوت'),
+  'voiceAuto': (
+    'Speak completed replies automatically',
+    'قراءة الردود المكتملة تلقائيًا',
+  ),
+  'voiceNoVoices': (
+    'No installed offline voice for this language.',
+    'لا يوجد صوت مثبّت يعمل دون اتصال لهذه اللغة.',
+  ),
+  'voiceChoice': ('Installed voice', 'الصوت المثبّت'),
+  'voiceDefault': ('Default installed voice', 'الصوت المثبّت الافتراضي'),
+  'voiceRate': ('Speech rate', 'سرعة القراءة'),
+  'voicePitch': ('Pitch', 'طبقة الصوت'),
 };
 
 String label(String key, bool arabic) {
