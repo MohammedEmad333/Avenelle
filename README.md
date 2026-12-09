@@ -88,7 +88,7 @@ uvicorn avenelle.main:app --no-access-log --no-proxy-headers
 
 Register through `POST /v1/auth/register`, then sign in through `POST /v1/auth/login`. Pass the returned token in `Authorization: Bearer <token>` for `GET /v1/auth/me` and `POST /v1/auth/logout`. The versioned [OpenAPI snapshot](packages/contracts/openapi.json) describes fields, statuses, and rate-limit responses.
 
-Use a **disposable** PostgreSQL database for integration tests. The migration tests apply, reverse, and reapply the schema, and the auth fixtures clear test rows.
+Use a **disposable** PostgreSQL instance for integration tests. The suite applies and reverses the schema, clears test rows, and creates a temporary PostgreSQL role to exercise runtime permissions. Use the test instance administrator for this suite.
 
 ```sh
 # Set AVENELLE_TEST_DATABASE_URL to the disposable database, separate from AVENELLE_DATABASE_URL.

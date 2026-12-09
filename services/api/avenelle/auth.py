@@ -177,7 +177,6 @@ def login(data: Credentials, request: Request) -> AccessToken:
             .where(sessions.c.expires_at <= func.now())
             .order_by(sessions.c.expires_at)
             .limit(100)
-            .with_for_update(skip_locked=True)
         )
         connection.execute(delete(sessions).where(sessions.c.token_digest.in_(expired)))
         connection.execute(
