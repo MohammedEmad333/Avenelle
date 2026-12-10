@@ -12,7 +12,7 @@
 
 ## Install and capture evidence
 
-Use a dedicated Android handset with USB debugging enabled, an Android 13+ test pass for notification permission, and a second supported version or OEM when available. Use a disposable development API and two synthetic accounts, labeled A and B. Follow the repository [development API setup](../../README.md#backend), apply migrations and confirm `/health/ready` on the host. Connect one device or select the intended serial with `adb -s SERIAL`, then accept its debugging prompt. Keep the existing app data if testing an upgrade. A debug-signature mismatch requires a dedicated install or authorized cleanup on a disposable device.
+Use a dedicated Android handset with USB debugging enabled, an Android 13+ test pass for notification permission, and a second supported version or OEM when available. Use a disposable development API and two synthetic accounts, labeled A and B. Follow the repository [development API setup](../../README.md#backend), apply migrations and confirm `/health/ready` on the host. Connect one device or select the intended serial with `adb -s SERIAL`, then accept its debugging prompt. Keep the existing app data if testing an upgrade. The verified PR #9 and #10 APKs have the same application ID and different debug certificates. An in-place update between them fails signature matching. Use separate test devices or an explicitly authorized clean installation on a disposable device. Clearing or uninstalling the app removes local notes and reminders.
 
 From the extracted artifact directory:
 
@@ -80,7 +80,7 @@ Save the note containing `AVENELLE_NOTE_TEST_A` before running the check. Source
 
 ### Reminders
 
-Inexact alarms can be delayed by Android, Doze and vendor battery policy. **An inexact alarm is not guaranteed to fire at the requested time.** Record the requested and actual instants with timezone and elapsed difference. Use a generous observation window, such as 30 minutes past the requested time, and record missing delivery with that window and the relevant device state. Extend observation when the device is intentionally idle or restricted. A registration status is not evidence that a notification appeared.
+Inexact alarms can be delayed by Android, Doze and vendor battery policy. **An inexact alarm is not guaranteed to fire at the requested time.** Record the requested and actual instants with timezone and elapsed difference. On Android 12 or later, allow at least one hour past the trigger under unrestricted conditions. Under Doze or battery restrictions, record the observation window, power state, and any eventual delivery without treating the one-hour window as a deadline. [Android alarm timing](https://developer.android.com/develop/background-work/services/alarms) A registration status is not evidence that a notification appeared.
 
 | ID | Steps | Expected |
 |---|---|---|
