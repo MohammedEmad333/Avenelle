@@ -18,7 +18,9 @@ def signup(client: TestClient, email: str, password: str = PASSWORD):
 
 
 def login(client: TestClient, email: str, password: str = PASSWORD, **kwargs):
-    return client.post("/v1/auth/login", json={"email": email, "password": password}, **kwargs)
+    return client.post(
+        "/v1/auth/login", json={"email": email, "password": password}, **kwargs
+    )
 
 
 def bearer(token: str) -> dict[str, str]:
@@ -27,7 +29,10 @@ def bearer(token: str) -> dict[str, str]:
 
 def test_registration_and_session_lifecycle(client: TestClient) -> None:
     assert signup(client, "Account@EXAMPLE.com").status_code == 204
-    assert signup(client, "account@example.com", "a different test passphrase").status_code == 204
+    assert (
+        signup(client, "account@example.com", "a different test passphrase").status_code
+        == 204
+    )
     success = login(client, "account@example.com")
     assert success.status_code == 200
     assert success.headers["Cache-Control"] == "no-store"
@@ -64,19 +69,33 @@ def test_account_and_session_ownership(client: TestClient) -> None:
     other_first_token = login(client, first).json()["access_token"]
     second_account = client.get("/v1/auth/me", headers=bearer(second_token)).json()
     spoof = {"account_id": second_account["id"], "email": second}
-    first_account = client.get("/v1/auth/me", headers=bearer(first_token), params=spoof).json()
+    first_account = client.get(
+        "/v1/auth/me", headers=bearer(first_token), params=spoof
+    ).json()
     assert first_account["email"] == first
     assert first_account["id"] != second_account["id"]
-    assert client.post("/v1/auth/logout", headers=bearer(first_token), json=spoof).status_code == 204
-    assert client.get("/v1/auth/me", headers=bearer(second_token)).json() == second_account
-    assert client.get("/v1/auth/me", headers=bearer(other_first_token)).json() == first_account
+    assert (
+        client.post(
+            "/v1/auth/logout", headers=bearer(first_token), json=spoof
+        ).status_code
+        == 204
+    )
+    assert (
+        client.get("/v1/auth/me", headers=bearer(second_token)).json() == second_account
+    )
+    assert (
+        client.get("/v1/auth/me", headers=bearer(other_first_token)).json()
+        == first_account
+    )
 
 
 def test_expired_missing_and_unknown_tokens_are_denied(client: TestClient) -> None:
     assert signup(client, "expiry@example.com").status_code == 204
     token = login(client, "expiry@example.com").json()["access_token"]
     with app.state.engine.begin() as connection:
-        connection.execute(update(sessions).values(expires_at=func.now() - timedelta(seconds=1)))
+        connection.execute(
+            update(sessions).values(expires_at=func.now() - timedelta(seconds=1))
+        )
     expected = {"detail": "Invalid or expired session"}
     for headers in ({}, bearer("invalid"), bearer("a" * 43), bearer(token)):
         response = client.get("/v1/auth/me", headers=headers)
@@ -92,7 +111,9 @@ def test_invalid_login_does_not_reveal_account_existence(client: TestClient) -> 
     assert known.json() == unknown.json() == {"detail": "Invalid credentials"}
 
 
-def test_validation_and_internal_errors_redact_sensitive_data(client: TestClient, monkeypatch, caplog) -> None:
+def test_validation_and_internal_errors_redact_sensitive_data(
+    client: TestClient, monkeypatch, caplog
+) -> None:
     secret = f"synthetic-marker-{uuid4()}"
     response = signup(client, "not-an-email", secret)
     assert response.status_code == 422
@@ -135,7 +156,6 @@ def test_auth_cache_control_uses_request_path(client: TestClient) -> None:
     response = client.get("/v1/auth/me", headers={"Host": "["})
     assert response.status_code == 401
     assert response.headers["Cache-Control"] == "no-store"
-
 
 
 def test_public_registration_stays_disabled(client: TestClient) -> None:

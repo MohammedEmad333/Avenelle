@@ -42,7 +42,8 @@ def start(data: VoiceSessionInput, request: Request, digest: Digest) -> VoiceLea
         now = connection.scalar(select(func.now()))
         session_expiry = connection.scalar(
             select(sessions.c.expires_at).where(
-                sessions.c.account_id == owner, sessions.c.token_digest == digest,
+                sessions.c.account_id == owner,
+                sessions.c.token_digest == digest,
                 sessions.c.expires_at > now,
             )
         )
@@ -53,15 +54,21 @@ def start(data: VoiceSessionInput, request: Request, digest: Digest) -> VoiceLea
         if remaining <= 0:
             raise invalid_session()
         values = {
-            "id": ident, "conversation_id": data.conversation_id, "auth_digest": digest, "expires_at": expires,
+            "id": ident,
+            "conversation_id": data.conversation_id,
+            "auth_digest": digest,
+            "expires_at": expires,
         }
         try:
             saved = connection.scalar(
-                insert(voice_sessions).values(account_id=owner, **values)
+                insert(voice_sessions)
+                .values(account_id=owner, **values)
                 .on_conflict_do_update(
-                    index_elements=[voice_sessions.c.account_id], set_=values,
+                    index_elements=[voice_sessions.c.account_id],
+                    set_=values,
                     where=voice_sessions.c.expires_at <= now,
-                ).returning(voice_sessions.c.id)
+                )
+                .returning(voice_sessions.c.id)
             )
         except IntegrityError as error:
             if getattr(error.orig, "sqlstate", None) == "23503":
@@ -77,8 +84,11 @@ def stop(session_id: UUID, request: Request, digest: Digest) -> Response:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest).id
     with engine.begin() as connection:
-        connection.execute(delete(voice_sessions).where(
-            voice_sessions.c.id == session_id, voice_sessions.c.account_id == owner,
-            voice_sessions.c.auth_digest == digest,
-        ))
+        connection.execute(
+            delete(voice_sessions).where(
+                voice_sessions.c.id == session_id,
+                voice_sessions.c.account_id == owner,
+                voice_sessions.c.auth_digest == digest,
+            )
+        )
     return Response(status_code=204)

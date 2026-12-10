@@ -9,7 +9,7 @@ from uuid import UUID, uuid4
 from anyio import CancelScope, move_on_after, to_thread
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.engine import Engine
 
@@ -33,18 +33,27 @@ from avenelle.inference import (
 )
 
 logger = logging.getLogger(__name__)
-router = APIRouter(prefix="/v1/chat", tags=["chat"], responses={
-    **session_responses,
-    404: {"model": ErrorResponse, "description": "Conversation or generation not found"},
-    422: {"model": ErrorResponse, "description": "Invalid request"},
-})
+router = APIRouter(
+    prefix="/v1/chat",
+    tags=["chat"],
+    responses={
+        **session_responses,
+        404: {
+            "model": ErrorResponse,
+            "description": "Conversation or generation not found",
+        },
+        422: {"model": ErrorResponse, "description": "Invalid request"},
+    },
+)
 Digest = Annotated[bytes, Depends(session_digest)]
 Limit = Annotated[int, Query(ge=1, le=100)]
 
 
 class ConversationInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+    title: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    ]
 
 
 class Conversation(BaseModel):
@@ -63,11 +72,14 @@ class Message(BaseModel):
 class TurnInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: UUID
-    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
+    message: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)
+    ]
     model: Annotated[str, StringConstraints(max_length=80)] = "avenelle-mock"
     target: Target = Target.MOCK
     tone: Tone = Tone.BALANCED
     allow_cloud: bool = False
+    allow_memory: bool = Field(default=False, strict=True)
     voice_session: UUID | None = None
 
 
@@ -89,51 +101,83 @@ def current_usage(request: Request, digest: Digest) -> Usage:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest)
     with engine.connect() as connection:
-        return Usage.model_validate(chat_store.usage(connection, owner.id, connection.scalar(select(func.now()))))
+        return Usage.model_validate(
+            chat_store.usage(
+                connection, owner.id, connection.scalar(select(func.now()))
+            )
+        )
 
 
 @router.post("/conversations", status_code=201)
-def create_conversation(data: ConversationInput, request: Request, digest: Digest) -> Conversation:
+def create_conversation(
+    data: ConversationInput, request: Request, digest: Digest
+) -> Conversation:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest)
     with engine.begin() as connection:
-        record = connection.execute(
-            insert(conversations).values(id=uuid4(), account_id=owner.id, title=data.title, updated_at=func.now())
-            .returning(conversations.c.id, conversations.c.title, conversations.c.updated_at)
-        ).mappings().one()
+        record = (
+            connection.execute(
+                insert(conversations)
+                .values(
+                    id=uuid4(),
+                    account_id=owner.id,
+                    title=data.title,
+                    updated_at=func.now(),
+                )
+                .returning(
+                    conversations.c.id,
+                    conversations.c.title,
+                    conversations.c.updated_at,
+                )
+            )
+            .mappings()
+            .one()
+        )
     return Conversation.model_validate(record)
 
 
 @router.get("/conversations")
 def list_conversations(
-    request: Request, digest: Digest, limit: Limit = 50, offset: Annotated[int, Query(ge=0, le=10000)] = 0,
+    request: Request,
+    digest: Digest,
+    limit: Limit = 50,
+    offset: Annotated[int, Query(ge=0, le=10000)] = 0,
 ) -> list[Conversation]:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest)
     with engine.connect() as connection:
         records = connection.execute(
-            select(conversations.c.id, conversations.c.title, conversations.c.updated_at)
+            select(
+                conversations.c.id, conversations.c.title, conversations.c.updated_at
+            )
             .where(conversations.c.account_id == owner.id)
-            .order_by(conversations.c.updated_at.desc(), conversations.c.id).offset(offset).limit(limit)
+            .order_by(conversations.c.updated_at.desc(), conversations.c.id)
+            .offset(offset)
+            .limit(limit)
         ).mappings()
         return [Conversation.model_validate(record) for record in records]
 
 
 @router.get("/conversations/{conversation}/messages")
 def history(
-    conversation: UUID, request: Request, digest: Digest, limit: Limit = 50,
+    conversation: UUID,
+    request: Request,
+    digest: Digest,
+    limit: Limit = 50,
     before: Annotated[int | None, Query(ge=1)] = None,
 ) -> list[Message]:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest)
     with engine.connect() as connection:
         chat_store.require_conversation(connection, owner.id, conversation)
-        statement = select(messages.c.id, messages.c.role, messages.c.text, messages.c.created_at).where(
-            messages.c.conversation_id == conversation
-        )
+        statement = select(
+            messages.c.id, messages.c.role, messages.c.text, messages.c.created_at
+        ).where(messages.c.conversation_id == conversation)
         if before is not None:
             statement = statement.where(messages.c.id < before)
-        records = connection.execute(statement.order_by(messages.c.id.desc()).limit(limit)).mappings()
+        records = connection.execute(
+            statement.order_by(messages.c.id.desc()).limit(limit)
+        ).mappings()
         return list(reversed([Message.model_validate(record) for record in records]))
 
 
@@ -142,7 +186,11 @@ def event(kind: str, data: dict[str, str]) -> str:
 
 
 async def stream_turn(
-    engine: Engine, turn: Turn, provider: Provider, prompt: tuple[PromptMessage, ...], tone: Tone,
+    engine: Engine,
+    turn: Turn,
+    provider: Provider,
+    prompt: tuple[PromptMessage, ...],
+    tone: Tone,
 ) -> AsyncIterator[str]:
     deadline = asyncio.get_running_loop().time() + chat_store.GENERATION_SECONDS
     stream = None
@@ -192,44 +240,70 @@ async def stream_turn(
                     except Exception:  # noqa: BLE001 - Provider cleanup errors stay private.
                         logger.warning("Chat provider cleanup failed")
             try:
-                status = await to_thread.run_sync(chat_store.finish, engine, turn, status, answer)
+                status = await to_thread.run_sync(
+                    chat_store.finish, engine, turn, status, answer
+                )
             except Exception:  # noqa: BLE001 - Avoid exposing database or conversation content.
                 logger.warning("Chat generation finalization failed")
                 status = "failed"
     if status in {"completed", "cancelled"}:
         yield event("done", {"status": status})
     else:
-        yield event("error", {"code": "timeout" if status == "timeout" else "generation_failed"})
+        yield event(
+            "error", {"code": "timeout" if status == "timeout" else "generation_failed"}
+        )
 
 
 @router.post(
     "/conversations/{conversation}/generations",
     response_class=StreamingResponse,
-    openapi_extra={"x-sse-events": {
-        "started": {"id": "UUID", "model": "model identifier"},
-        "delta": {"text": "plain text fragment"},
-        "done": {"status": ["completed", "cancelled"]},
-        "error": {"code": ["timeout", "generation_failed"]},
-    }},
+    openapi_extra={
+        "x-sse-events": {
+            "started": {"id": "UUID", "model": "model identifier"},
+            "delta": {"text": "plain text fragment"},
+            "done": {"status": ["completed", "cancelled"]},
+            "error": {"code": ["timeout", "generation_failed"]},
+        }
+    },
     responses={
-        200: {"content": {"text/event-stream": {"schema": {"type": "string"}}},
-              "description": "SSE with started, delta and terminal done or error events."},
-        403: {"model": ErrorResponse, "description": "Model or route is disallowed by policy"},
-        409: {"model": ErrorResponse, "description": "Duplicate ID or active generation"},
+        200: {
+            "content": {"text/event-stream": {"schema": {"type": "string"}}},
+            "description": "SSE with started, delta and terminal done or error events.",
+        },
+        403: {
+            "model": ErrorResponse,
+            "description": "Model or route is disallowed by policy",
+        },
+        409: {
+            "model": ErrorResponse,
+            "description": "Duplicate ID or active generation",
+        },
         429: {"model": ErrorResponse, "description": "Daily generation limit reached"},
     },
 )
-def generate(conversation: UUID, data: TurnInput, request: Request, digest: Digest) -> StreamingResponse:
+def generate(
+    conversation: UUID, data: TurnInput, request: Request, digest: Digest
+) -> StreamingResponse:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest)
-    if data.voice_session is not None and (data.target != Target.MOCK or data.allow_cloud):
+    if data.voice_session is not None and (
+        data.target != Target.MOCK or data.allow_cloud
+    ):
         raise HTTPException(403, "Voice routing is unavailable")
     try:
-        provider = request.app.state.models.route(data.model, data.target, RequestPolicy(data.allow_cloud))
+        provider = request.app.state.models.route(
+            data.model, data.target, RequestPolicy(data.allow_cloud)
+        )
     except RouteDenied:
         raise HTTPException(403, "Model or route is unavailable") from None
     turn = Turn(owner.id, conversation, data.id, digest, data.voice_session)
-    prompt = chat_store.reserve(engine, turn, provider.capability, data.message)
+    prompt = chat_store.reserve(
+        engine,
+        turn,
+        provider.capability,
+        data.message,
+        memory_vault=request.app.state.memory_vault if data.allow_memory else None,
+    )
     return StreamingResponse(
         stream_turn(engine, turn, provider, prompt, data.tone),
         media_type="text/event-stream",
@@ -237,8 +311,12 @@ def generate(conversation: UUID, data: TurnInput, request: Request, digest: Dige
     )
 
 
-@router.delete("/conversations/{conversation}/generations/{generation}", status_code=204)
-def cancel(conversation: UUID, generation: UUID, request: Request, digest: Digest) -> Response:
+@router.delete(
+    "/conversations/{conversation}/generations/{generation}", status_code=204
+)
+def cancel(
+    conversation: UUID, generation: UUID, request: Request, digest: Digest
+) -> Response:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest)
     turn = Turn(owner.id, conversation, generation, digest)
@@ -247,6 +325,8 @@ def cancel(conversation: UUID, generation: UUID, request: Request, digest: Diges
         if connection.scalar(select(generations.c.id).where(turn.predicate())) is None:
             raise HTTPException(404, "Generation not found")
         connection.execute(
-            update(generations).where(turn.predicate(), generations.c.status == "running").values(status="cancelled")
+            update(generations)
+            .where(turn.predicate(), generations.c.status == "running")
+            .values(status="cancelled")
         )
     return Response(status_code=204)

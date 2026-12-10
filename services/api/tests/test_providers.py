@@ -31,36 +31,73 @@ DELTA = b'data: {"choices":[{"delta":{"content":"first"}}]}\n\n'
 def evidence():
     now = datetime.now(UTC)
     return Eligibility(
-        "owner", "revision", "openrouter", MODEL.id, "text", now - timedelta(seconds=1),
-        now + timedelta(minutes=5), True, True, True, "test/provider",
+        "owner",
+        "revision",
+        "openrouter",
+        MODEL.id,
+        "text",
+        now - timedelta(seconds=1),
+        now + timedelta(minutes=5),
+        True,
+        True,
+        True,
+        "test/provider",
     )
 
 
 def json_stream(content):
-    return httpx2.Response(200, headers={"content-type": "text/event-stream"}, content=content)
+    return httpx2.Response(
+        200, headers={"content-type": "text/event-stream"}, content=content
+    )
 
 
 async def pieces(adapter, proof):
     return [
-        part async for part in adapter.stream(
-            "unusable-test-key", "owner", "revision", MODEL, proof, MESSAGES, Tone.BALANCED,
+        part
+        async for part in adapter.stream(
+            "unusable-test-key",
+            "owner",
+            "revision",
+            MODEL,
+            proof,
+            MESSAGES,
+            Tone.BALANCED,
         )
     ]
 
 
 def test_catalog_distinguishes_capability_and_price():
     row = {
-        "id": MODEL.id, "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]},
-        "pricing": {"prompt": "0", "completion": "0"}, "context_length": 16000,
+        "id": MODEL.id,
+        "architecture": {"input_modalities": ["text"], "output_modalities": ["text"]},
+        "pricing": {"prompt": "0", "completion": "0"},
+        "context_length": 16000,
     }
     assert parse_catalog("openrouter", {"data": [row]}) == [MODEL]
-    for price in ({"prompt": "0"}, {"prompt": "0", "completion": "?"},
-                  {"prompt": "0", "completion": "0", "request": "0.01"}):
-        assert not parse_catalog("openrouter", {"data": [dict(row, pricing=price)]})[0].zero_price_text
-    assert not parse_catalog("openrouter", {"data": [dict(row, architecture={"output_modalities": ["audio"]})]})
-    assert parse_catalog("gemini", {"models": [
-        {"name": "models/gemini-test", "supportedGenerationMethods": ["generateContent"], "inputTokenLimit": 2000},
-    ]}) == [DiscoveredModel("gemini-test", 2000, False)]
+    for price in (
+        {"prompt": "0"},
+        {"prompt": "0", "completion": "?"},
+        {"prompt": "0", "completion": "0", "request": "0.01"},
+    ):
+        assert not parse_catalog("openrouter", {"data": [dict(row, pricing=price)]})[
+            0
+        ].zero_price_text
+    assert not parse_catalog(
+        "openrouter",
+        {"data": [dict(row, architecture={"output_modalities": ["audio"]})]},
+    )
+    assert parse_catalog(
+        "gemini",
+        {
+            "models": [
+                {
+                    "name": "models/gemini-test",
+                    "supportedGenerationMethods": ["generateContent"],
+                    "inputTokenLimit": 2000,
+                },
+            ]
+        },
+    ) == [DiscoveredModel("gemini-test", 2000, False)]
 
 
 def test_discovery_uses_fixed_google_origin_and_separate_header():
@@ -71,10 +108,30 @@ def test_discovery_uses_fixed_google_origin_and_separate_header():
         assert not request.url.query
         return httpx2.Response(200, json={"models": []})
 
-    assert asyncio.run(TextAdapter("gemini", transport=httpx2.MockTransport(handler)).discover("synthetic")) == []
+    assert (
+        asyncio.run(
+            TextAdapter("gemini", transport=httpx2.MockTransport(handler)).discover(
+                "synthetic"
+            )
+        )
+        == []
+    )
 
 
-@pytest.mark.parametrize("condition", ["stale", "unknown", "audio", "other_account", "other_revision", "privacy", "paid", "route", "malformed"])
+@pytest.mark.parametrize(
+    "condition",
+    [
+        "stale",
+        "unknown",
+        "audio",
+        "other_account",
+        "other_revision",
+        "privacy",
+        "paid",
+        "route",
+        "malformed",
+    ],
+)
 def test_ineligible_request_never_contacts_network(condition):
     changes = {
         "stale": {"expires_at": datetime.now(UTC) - timedelta(seconds=1)},
@@ -106,8 +163,11 @@ def test_single_safe_connect_retry_and_zero_price_pinning():
         payload = json.loads(request.content)
         assert payload["model"] == MODEL.id
         assert payload["provider"] == {
-            "only": ["test/provider"], "allow_fallbacks": False, "zdr": True,
-            "data_collection": "deny", "max_price": {"prompt": 0, "completion": 0, "request": 0},
+            "only": ["test/provider"],
+            "allow_fallbacks": False,
+            "zdr": True,
+            "data_collection": "deny",
+            "max_price": {"prompt": 0, "completion": 0, "request": 0},
         }
         if attempts == 1:
             raise httpx2.ConnectError("synthetic failure")
@@ -120,10 +180,15 @@ def test_single_safe_connect_retry_and_zero_price_pinning():
 
 def test_gemini_uses_verified_model_without_router_options():
     model = DiscoveredModel("gemini-reviewed", 16000, False)
-    proof = replace(evidence(), provider="gemini", model=model.id, openrouter_endpoint=None)
+    proof = replace(
+        evidence(), provider="gemini", model=model.id, openrouter_endpoint=None
+    )
 
     async def handler(request):
-        assert str(request.url) == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        assert (
+            str(request.url)
+            == "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions"
+        )
         assert request.headers["Authorization"] == "Bearer synthetic"
         payload = json.loads(request.content)
         assert payload["model"] == model.id
@@ -133,14 +198,25 @@ def test_gemini_uses_verified_model_without_router_options():
 
     async def run():
         adapter = TextAdapter("gemini", transport=httpx2.MockTransport(handler))
-        return [part async for part in adapter.stream(
-            "synthetic", "owner", "revision", model, proof, MESSAGES, Tone.CONCISE,
-        )]
+        return [
+            part
+            async for part in adapter.stream(
+                "synthetic",
+                "owner",
+                "revision",
+                model,
+                proof,
+                MESSAGES,
+                Tone.CONCISE,
+            )
+        ]
 
     assert asyncio.run(run()) == ["first"]
 
 
-@pytest.mark.parametrize(("status", "code"), [(302, "provider_unavailable"), (429, "provider_quota")])
+@pytest.mark.parametrize(
+    ("status", "code"), [(302, "provider_unavailable"), (429, "provider_quota")]
+)
 def test_redirect_or_quota_does_not_retry_or_fallback(status, code):
     attempted = []
 
@@ -154,11 +230,17 @@ def test_redirect_or_quota_does_not_retry_or_fallback(status, code):
     assert attempted == ["openrouter.ai"]
 
 
-@pytest.mark.parametrize(("extra", "code"), [
-    (b"", "provider_stream_failed"),
-    (b"data: invalid JSON\n\n", "invalid_provider_response"),
-    (b'data: {"error":{"message":"private provider body"}}\n\n', "provider_stream_failed"),
-])
+@pytest.mark.parametrize(
+    ("extra", "code"),
+    [
+        (b"", "provider_stream_failed"),
+        (b"data: invalid JSON\n\n", "invalid_provider_response"),
+        (
+            b'data: {"error":{"message":"private provider body"}}\n\n',
+            "provider_stream_failed",
+        ),
+    ],
+)
 def test_stream_failure_after_delta_never_retries(extra, code):
     attempts = 0
 
@@ -169,7 +251,9 @@ def test_stream_failure_after_delta_never_retries(extra, code):
 
     async def run():
         adapter = TextAdapter("openrouter", transport=httpx2.MockTransport(handler))
-        stream = adapter.stream("synthetic", "owner", "revision", MODEL, evidence(), MESSAGES, Tone.BALANCED)
+        stream = adapter.stream(
+            "synthetic", "owner", "revision", MODEL, evidence(), MESSAGES, Tone.BALANCED
+        )
         assert await anext(stream) == "first"
         with pytest.raises(ProviderFailure, match=f"^{code}$"):
             await anext(stream)
@@ -195,11 +279,17 @@ def test_stream_closes_network_response_on_timeout_or_cancellation(mode):
             closed = True
 
     async def handler(_):
-        return httpx2.Response(200, headers={"content-type": "text/event-stream"}, stream=Body())
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, stream=Body()
+        )
 
     async def run():
-        adapter = TextAdapter("openrouter", timeout_seconds=0.1, transport=httpx2.MockTransport(handler))
-        stream = adapter.stream("synthetic", "owner", "revision", MODEL, evidence(), MESSAGES, Tone.BALANCED)
+        adapter = TextAdapter(
+            "openrouter", timeout_seconds=0.1, transport=httpx2.MockTransport(handler)
+        )
+        stream = adapter.stream(
+            "synthetic", "owner", "revision", MODEL, evidence(), MESSAGES, Tone.BALANCED
+        )
         assert await anext(stream) == "first"
         pending = asyncio.create_task(anext(stream))
         await waiting.wait()
@@ -216,7 +306,10 @@ def test_stream_closes_network_response_on_timeout_or_cancellation(mode):
 
 
 def sign_in(client, name):
-    data = {"email": f"{name}@example.com", "password": "A synthetic integration passphrase"}
+    data = {
+        "email": f"{name}@example.com",
+        "password": "A synthetic integration passphrase",
+    }
     assert client.post("/v1/auth/register", json=data).status_code == 204
     auth = client.post("/v1/auth/login", json=data).json()["access_token"]
     return {"Authorization": f"Bearer {auth}"}
@@ -235,7 +328,9 @@ def test_owner_can_replace_and_revoke_but_api_never_returns_key(client, monkeypa
     with app.state.engine.connect() as connection:
         row = connection.execute(select(provider_credentials)).one()
     assert secret.encode() not in row.sealed
-    assert vault.unseal(row.account_id, "openrouter", row.revision, row.sealed) == secret
+    assert (
+        vault.unseal(row.account_id, "openrouter", row.revision, row.sealed) == secret
+    )
     with pytest.raises(InvalidTag):
         vault.unseal(uuid4(), "openrouter", row.revision, row.sealed)
     with pytest.raises(InvalidTag):
@@ -251,13 +346,25 @@ def test_owner_can_replace_and_revoke_but_api_never_returns_key(client, monkeypa
         assert secret not in result.text
         assert result.json()[-1]["credential_configured"] is configured
         assert result.json()[-1]["eligibility"] == "disabled"
-    chat = client.post("/v1/chat/conversations", headers=alice, json={"title": "Test"}).json()["id"]
-    attempted = client.post(f"/v1/chat/conversations/{chat}/generations", headers=alice, json={
-        "id": str(uuid4()), "target": "cloud", "allow_cloud": True, "model": MODEL.id, "message": "Synthetic",
-    })
+    chat = client.post(
+        "/v1/chat/conversations", headers=alice, json={"title": "Test"}
+    ).json()["id"]
+    attempted = client.post(
+        f"/v1/chat/conversations/{chat}/generations",
+        headers=alice,
+        json={
+            "id": str(uuid4()),
+            "target": "cloud",
+            "allow_cloud": True,
+            "model": MODEL.id,
+            "message": "Synthetic",
+        },
+    )
     assert attempted.status_code == 403
     assert client.delete(path, headers=alice).status_code == 204
-    assert not client.get("/v1/providers", headers=alice).json()[-1]["credential_configured"]
+    assert not client.get("/v1/providers", headers=alice).json()[-1][
+        "credential_configured"
+    ]
 
 
 def test_credential_writes_are_rate_limited(client, monkeypatch):
@@ -265,5 +372,13 @@ def test_credential_writes_are_rate_limited(client, monkeypatch):
     monkeypatch.setattr(app.state, "credential_vault", CredentialVault(token_bytes(32)))
     path = "/v1/providers/gemini/credential"
     for _ in range(6):
-        assert client.put(path, json={"key": "synthetic-test-only"}, headers=auth).status_code == 204
-    assert client.put(path, json={"key": "synthetic-test-only"}, headers=auth).status_code == 429
+        assert (
+            client.put(
+                path, json={"key": "synthetic-test-only"}, headers=auth
+            ).status_code
+            == 204
+        )
+    assert (
+        client.put(path, json={"key": "synthetic-test-only"}, headers=auth).status_code
+        == 429
+    )

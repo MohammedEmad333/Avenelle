@@ -22,11 +22,19 @@ def test_readiness_fails_without_migrations(database_env: None) -> None:
         assert ready.json() == {"status": "unavailable"}
 
 
-def test_readiness_fails_when_database_is_unreachable(database_env: None, monkeypatch) -> None:
-    monkeypatch.setenv("AVENELLE_DATABASE_URL", "postgresql+psycopg://unavailable@127.0.0.1:1/unavailable")
+def test_readiness_fails_when_database_is_unreachable(
+    database_env: None, monkeypatch
+) -> None:
+    monkeypatch.setenv(
+        "AVENELLE_DATABASE_URL",
+        "postgresql+psycopg://unavailable@127.0.0.1:1/unavailable",
+    )
     with TestClient(app) as client:
         assert client.get("/health/live").status_code == 200
         assert client.get("/health/ready").status_code == 503
-        response = client.post("/v1/auth/login", json={"email": "test@example.com", "password": "a test phrase only"})
+        response = client.post(
+            "/v1/auth/login",
+            json={"email": "test@example.com", "password": "a test phrase only"},
+        )
         assert response.status_code == 503
         assert response.json() == {"detail": "Service unavailable"}

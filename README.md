@@ -121,3 +121,7 @@ The app ships with simulated text replies. Gemini and OpenRouter adapters are un
 Open **Voice conversation** from the chat toolbar and read the processing disclosure before tapping Start. Android captures one utterance at a time, the Avenelle mock provider receives text, and an installed local voice reads the completed reply. Mute, Interrupt and Stop control the session. Standard push-to-talk keeps its editable draft and manual Send.
 
 Use the [voice architecture](docs/architecture/voice.md) and [physical validation checklist](docs/testing/android-voice-validation.md). CI publishes a private debug artifact for the voice branch and `main`. Follow the checklist's USB and development API setup.
+
+## Memory
+
+The Memory section defaults to off. Enable device memory for on-device notes, and separately opt in to sync only selected notes. A server key is optional in development and required for cloud memory. See [memory architecture](docs/architecture/memory.md), [retention and encryption](docs/security/memory-and-data-retention.md), and the [Android device checklist](docs/testing/android-memory-validation.md).

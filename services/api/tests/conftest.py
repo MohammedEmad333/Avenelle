@@ -17,9 +17,13 @@ from avenelle.main import app
 def database_env(monkeypatch: pytest.MonkeyPatch) -> None:
     url = os.environ.get("AVENELLE_TEST_DATABASE_URL")
     if not url:
-        pytest.fail("AVENELLE_TEST_DATABASE_URL must point to a disposable integration database")
+        pytest.fail(
+            "AVENELLE_TEST_DATABASE_URL must point to a disposable integration database"
+        )
     if url == os.environ.get("AVENELLE_DATABASE_URL"):
-        pytest.fail("AVENELLE_TEST_DATABASE_URL must be separate from AVENELLE_DATABASE_URL")
+        pytest.fail(
+            "AVENELLE_TEST_DATABASE_URL must be separate from AVENELLE_DATABASE_URL"
+        )
     monkeypatch.setenv("AVENELLE_ENV", "development")
     monkeypatch.setenv("AVENELLE_DATABASE_URL", url)
     monkeypatch.setenv("AVENELLE_RATE_LIMIT_SECRET", token_hex(32))
@@ -33,7 +37,11 @@ def client(database_env: None) -> Iterator[TestClient]:
     engine = make_engine(DatabaseSettings.from_env())
     try:
         with engine.begin() as connection:
-            connection.execute(text("TRUNCATE accounts, access_sessions, auth_rate_limits, conversations, messages, generations, provider_credentials, voice_sessions"))
+            connection.execute(
+                text(
+                    "TRUNCATE accounts, access_sessions, auth_rate_limits, conversations, messages, generations, provider_credentials, voice_sessions, memories, memory_operations, memory_settings"
+                )
+            )
     finally:
         engine.dispose()
     with TestClient(app) as client:

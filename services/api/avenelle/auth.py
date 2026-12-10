@@ -41,6 +41,7 @@ class Credentials(BaseModel):
 
 
 class AccessToken(BaseModel):
+    account_id: UUID
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in: int
@@ -51,7 +52,9 @@ class Account(BaseModel):
     email: EmailStr
 
 
-def throttle(request: Request, action: str, email: str, ip_limit: int, email_limit: int) -> None:
+def throttle(
+    request: Request, action: str, email: str, ip_limit: int, email_limit: int
+) -> None:
     state = request.app.state
     # Client address comes from the ASGI peer or Uvicorn's explicitly trusted proxy.
     host = request.client.host if request.client else "unknown"
@@ -67,11 +70,20 @@ def throttle(request: Request, action: str, email: str, ip_limit: int, email_lim
             .with_for_update(skip_locked=True)
         )
         connection.execute(
-            delete(rate_limits).where(tuple_(rate_limits.c.key_digest, rate_limits.c.expires_at).in_(expired))
+            delete(rate_limits).where(
+                tuple_(rate_limits.c.key_digest, rate_limits.c.expires_at).in_(expired)
+            )
         )
         allowed = True
-        for scope, identifier, limit in (("ip", host, ip_limit), ("email", email, email_limit)):
-            key = hmac.digest(state.settings.rate_limit_secret, f"{action}:{scope}:{identifier}".encode(), "sha256")
+        for scope, identifier, limit in (
+            ("ip", host, ip_limit),
+            ("email", email, email_limit),
+        ):
+            key = hmac.digest(
+                state.settings.rate_limit_secret,
+                f"{action}:{scope}:{identifier}".encode(),
+                "sha256",
+            )
             statement = (
                 insert(rate_limits)
                 .values(key_digest=key, expires_at=expires_at, attempts=1)
@@ -87,17 +99,23 @@ def throttle(request: Request, action: str, email: str, ip_limit: int, email_lim
                 break
 
     if not allowed:
-        raise HTTPException(429, "Too many attempts", headers={"Retry-After": str(seconds_left)})
+        raise HTTPException(
+            429, "Too many attempts", headers={"Retry-After": str(seconds_left)}
+        )
 
 
-def session_digest(credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)]) -> bytes:
+def session_digest(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+) -> bytes:
     if credentials is None or TOKEN_PATTERN.fullmatch(credentials.credentials) is None:
         raise invalid_session()
     return hashlib.sha256(credentials.credentials.encode("ascii")).digest()
 
 
 def invalid_session() -> HTTPException:
-    return HTTPException(401, "Invalid or expired session", headers={"WWW-Authenticate": "Bearer"})
+    return HTTPException(
+        401, "Invalid or expired session", headers={"WWW-Authenticate": "Bearer"}
+    )
 
 
 def owner_for_session(engine: Engine, digest: bytes) -> Account:
@@ -137,8 +155,12 @@ session_responses = {
 
 
 @router.post(
-    "/register", status_code=204,
-    responses={**credential_responses, 403: {"model": ErrorResponse, "description": "Registration disabled"}},
+    "/register",
+    status_code=204,
+    responses={
+        **credential_responses,
+        403: {"model": ErrorResponse, "description": "Registration disabled"},
+    },
 )
 def register(data: Credentials, request: Request) -> Response:
     if not request.app.state.settings.registration_enabled:
@@ -148,7 +170,12 @@ def register(data: Credentials, request: Request) -> Response:
     with request.app.state.engine.begin() as connection:
         connection.execute(
             insert(accounts)
-            .values(id=uuid4(), email=data.email, password_hash=password_hash, created_at=func.now())
+            .values(
+                id=uuid4(),
+                email=data.email,
+                password_hash=password_hash,
+                created_at=func.now(),
+            )
             .on_conflict_do_nothing(index_elements=[accounts.c.email])
         )
     return Response(status_code=204)
@@ -156,14 +183,19 @@ def register(data: Credentials, request: Request) -> Response:
 
 @router.post(
     "/login",
-    responses={**credential_responses, 401: {"model": ErrorResponse, "description": "Invalid credentials"}},
+    responses={
+        **credential_responses,
+        401: {"model": ErrorResponse, "description": "Invalid credentials"},
+    },
 )
 def login(data: Credentials, request: Request) -> AccessToken:
     throttle(request, "login", data.email, ip_limit=30, email_limit=10)
     state = request.app.state
     with state.engine.connect() as connection:
         account = connection.execute(
-            select(accounts.c.id, accounts.c.password_hash).where(accounts.c.email == data.email)
+            select(accounts.c.id, accounts.c.password_hash).where(
+                accounts.c.email == data.email
+            )
         ).one_or_none()
 
     password_hash = account.password_hash if account else state.dummy_password_hash
@@ -191,7 +223,7 @@ def login(data: Credentials, request: Request) -> AccessToken:
                 expires_at=func.now() + timedelta(seconds=ttl),
             )
         )
-    return AccessToken(access_token=token, expires_in=ttl)
+    return AccessToken(account_id=account.id, access_token=token, expires_in=ttl)
 
 
 @router.get("/me", responses=session_responses)
@@ -200,11 +232,15 @@ def me(request: Request, digest: Annotated[bytes, Depends(session_digest)]) -> A
 
 
 @router.post("/logout", status_code=204, responses=session_responses)
-def logout(request: Request, digest: Annotated[bytes, Depends(session_digest)]) -> Response:
+def logout(
+    request: Request, digest: Annotated[bytes, Depends(session_digest)]
+) -> Response:
     with request.app.state.engine.begin() as connection:
         deleted = connection.scalar(
             delete(sessions)
-            .where(sessions.c.token_digest == digest, sessions.c.expires_at > func.now())
+            .where(
+                sessions.c.token_digest == digest, sessions.c.expires_at > func.now()
+            )
             .returning(sessions.c.account_id)
         )
     if deleted is None:

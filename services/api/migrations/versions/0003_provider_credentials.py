@@ -12,11 +12,19 @@ depends_on = None
 def upgrade() -> None:
     op.create_table(
         "provider_credentials",
-        sa.Column("account_id", sa.Uuid(), sa.ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True),
+        sa.Column(
+            "account_id",
+            sa.Uuid(),
+            sa.ForeignKey("accounts.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
         sa.Column("provider", sa.String(16), primary_key=True),
         sa.Column("revision", sa.Uuid(), nullable=False),
         sa.Column("sealed", sa.LargeBinary(), nullable=False),
-        sa.CheckConstraint("provider IN ('gemini', 'openrouter')", name="ck_provider_credentials_provider"),
+        sa.CheckConstraint(
+            "provider IN ('gemini', 'openrouter')",
+            name="ck_provider_credentials_provider",
+        ),
     )
 
 
