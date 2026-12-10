@@ -102,7 +102,9 @@ internal class ActionBridge(private val activity: Activity, messenger: BinaryMes
                             }
                         }
                         activity.runOnUiThread {
-                            response.fold(result::success) { result.error("reminder_failed", null, null) }
+                            response.fold(result::success) {
+                                result.error(if (it is NoSuchElementException) "unavailable" else "reminder_failed", null, null)
+                            }
                         }
                     }
                 }

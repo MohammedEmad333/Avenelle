@@ -317,14 +317,16 @@ class ActionEngine {
       } else {
         _enabled.remove(permission);
         invalidateApprovals();
-        if (permission == ActionPermission.reminders) {
-          final result = await device
-              .invoke('reminders.revoke', {'owner': owner})
-              .timeout(const Duration(seconds: 8));
-          if (result != 'cancelled') throw const ActionException('unverified');
-        }
       }
       await _save();
+      if (!value && permission == ActionPermission.reminders) {
+        final result = await device
+            .invoke('reminders.revoke', {'owner': owner})
+            .timeout(const Duration(seconds: 8));
+        if (result != 'cancelled') {
+          throw const ActionException('unverified');
+        }
+      }
     } on Object {
       if (value && !before) _enabled.remove(permission);
       rethrow;

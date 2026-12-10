@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:avenelle/actions/action_engine.dart';
 import 'package:avenelle/actions/action_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 const owner = 'a0000000-0000-4000-8000-000000000001';
 const other = 'a0000000-0000-4000-8000-000000000002';
@@ -232,6 +233,66 @@ void main() {
       );
       expect(ActionDraft.fromChat('اعرض ملاحظاتي')?.intent, ActionIntent.notes);
       expect(ActionDraft.fromChat('ordinary chat'), isNull);
+    },
+  );
+  test(
+    'interrupted persisted executions are recovered without calling Android',
+    () async {
+      store.data[owner] = jsonEncode({
+        'enabled': ['apps'],
+        'notes': {},
+        'labels': {},
+        'history': [
+          {
+            'operation': 'apps.open',
+            'at': now.toIso8601String(),
+            'status': 'executing',
+            'approval': 'approved',
+          },
+        ],
+      });
+      final recovered = ActionEngine(owner, store, device);
+      await recovered.open();
+      expect(recovered.history.single['status'], 'uncertain');
+      expect(device.calls, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Arabic proposal review respects RTL and rejection does not launch',
+    (tester) async {
+      await engine.setPermission(ActionPermission.web, true);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: ActionScreen(
+              engine: ActionEngine(
+                owner,
+                store,
+                device,
+                validateHandoff: (_, _) async {},
+              ),
+              arabic: true,
+              draft: const ActionDraft(
+                ActionIntent.website,
+                'https://example.org',
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final review = find.byTooltip('مراجعة الاقتراح');
+      await tester.ensureVisible(review);
+      expect(Directionality.of(tester.element(review)), TextDirection.rtl);
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      expect(find.byType(SelectableText), findsOneWidget);
+      await tester.tap(find.text('رفض'));
+      await tester.pumpAndSettle();
+      expect(device.calls, isEmpty);
+      expect(store.data[owner], contains('rejected'));
     },
   );
 }

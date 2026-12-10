@@ -12,7 +12,12 @@ class ActionDraft {
 
   static ActionDraft? fromChat(String message) {
     const phrases = <ActionIntent, List<String>>{
-      ActionIntent.website: ['open https://', 'افتح https://', 'افتح الموقع '],
+      ActionIntent.website: [
+        'open https://',
+        'open this website',
+        'افتح https://',
+        'افتح الموقع ',
+      ],
       ActionIntent.apps: [
         'open my browser',
         'open browser',
@@ -38,6 +43,12 @@ class ActionDraft {
     for (final entry in phrases.entries) {
       for (final prefix in entry.value) {
         if (!lower.startsWith(prefix)) continue;
+        if (lower.length > prefix.length &&
+            !prefix.endsWith('https://') &&
+            !prefix.endsWith(' ') &&
+            !RegExp(r'[\s:,.]').hasMatch(lower[prefix.length])) {
+          continue;
+        }
         final value = prefix.endsWith('https://')
             ? query.substring(prefix.length - 8).trim()
             : query.substring(prefix.length).trim();

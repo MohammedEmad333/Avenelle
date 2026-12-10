@@ -91,7 +91,7 @@ internal object ActionReminders {
 
     @Synchronized fun cancel(context: Context, owner: String, id: String): String {
         val key = key(owner, id)
-        val value = store(context).getString(key, null) ?: return "cancelled"
+        val value = store(context).getString(key, null) ?: throw NoSuchElementException()
         write(context, key, JSONObject(value).put("status", "cancelled"))
         alarm(context).cancel(intent(context, key))
         manager(context).cancel(key, 1)
@@ -99,8 +99,16 @@ internal object ActionReminders {
     }
 
     @Synchronized fun revoke(context: Context, owner: String): String {
-        for (entry in list(context, owner)) {
-            cancel(context, owner, entry.getValue("id") as String)
+        val preferences = store(context)
+        val rows = preferences.all.filterKeys { it.startsWith("$owner.") }
+        val edit = preferences.edit()
+        for ((key, value) in rows) {
+            edit.putString(key, JSONObject(value as String).put("status", "cancelled").toString())
+        }
+        check(edit.commit())
+        for (key in rows.keys) {
+            alarm(context).cancel(intent(context, key))
+            manager(context).cancel(key, 1)
         }
         return "cancelled"
     }
