@@ -1,21 +1,164 @@
 # Android action validation
 
-## Build and install
+## Build under test
 
-Use the private GitHub Actions artifact named `avenelle-android-debug-<commit>`. Extract it, compare `COMMIT_SHA` with the PR head and run `sha256sum -c SHA256SUMS`. Install with `adb install -r avenelle-debug.apk`. For a local test API on the host, enable USB debugging and run `adb reverse tcp:8000 tcp:8000`. Sign in with a development account.
+- PR [#10](https://github.com/MohammedEmad333/Avenelle/pull/10), commit `888e7750b9b52e89a88d522d1a085671844a9993`.
+- [Private GitHub Actions artifact](https://github.com/MohammedEmad333/Avenelle/actions/runs/48552186569/artifacts/16409047087).
+- APK SHA-256 `6373cae703229c034aca82c40e9d42fe43fcb8d01e13005b8b7b9e0a999c4f33`.
+- Android application ID `com.mohammedemad333.avenelle`. Debug API endpoint `http://127.0.0.1:8000` on the device.
+- Verified APK version `0.1.0` (code `1`), minimum SDK 24, target SDK 36, and one Android Debug signer using APK Signature Scheme v2.
+- The merged APK requests `INTERNET`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, and the app-scoped signature permission `com.mohammedemad333.avenelle.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Launcher queries are scoped. The merged manifest has `allowBackup=false` and requests neither broad package visibility nor exact-alarm privileges.
+- The ZIP contains `COMMIT_SHA`, `SHA256SUMS`, and `avenelle-debug.apk`. Repeat these checks against any replacement APK. This build is for the Action Engine in isolation. Run the same suite plus the avatar smoke suite against a combined build after synchronization.
 
-## Automated coverage
+## Install and capture evidence
 
-The PostgreSQL suite covers tenant-bound validation, authentication, schemas, bounded input, migrations and the checked-in OpenAPI document. Flutter tests exercise local notes, approval binding, replay, expiry, account isolation, revocation, reminders and uncertain outcomes with synthetic ports. Kotlin JVM tests cover HTTPS validation. The build compiles the Android receiver, manifest and method channel.
+Use a dedicated Android handset with USB debugging enabled, an Android 13+ test pass for notification permission, and a second supported version or OEM when available. Use a disposable development API and two synthetic accounts, labeled A and B. Follow the repository [development API setup](../../README.md#backend), apply migrations and confirm `/health/ready` on the host. Connect one device or select the intended serial with `adb -s SERIAL`, then accept its debugging prompt. Keep the existing app data if testing an upgrade. A debug-signature mismatch requires a dedicated install or authorized cleanup on a disposable device.
 
-## Physical release checks
+From the extracted artifact directory:
 
-- Use Android 13 or newer and one older supported version. Test English, Arabic, TalkBack and a large font size.
-- Test installed, removed and disabled launcher targets. Check what the browser or app link resolver does with an explicitly confirmed HTTPS URL.
-- Verify notifications allowed, denied and disabled in Settings. Test reboot, process death, force-stop, Doze, cancellation, and an edit near its previous due time. Record scheduled versus posted timestamps.
-- Test moving between time zones and selecting a daylight-saving transition. Verify the approval review shows the intended instant.
-- Sign in to two accounts on one device. Confirm notes, permissions and history remain separate. Use generic reminder notifications and verify that signing out never exposes private notification content.
-- Background the approval, rotate or recreate the activity, and invalidate the current session. Confirm stale approvals cannot execute. Verify that a handoff recorded as uncertain does not repeat.
-- Verify encrypted storage and recovery on a physical device. Record build SHA, Android version, launcher, and device-specific scheduling behavior.
+```sh
+cat COMMIT_SHA
+sha256sum -c SHA256SUMS
+apksigner verify --verbose avenelle-debug.apk
+apkanalyzer manifest application-id avenelle-debug.apk
+apkanalyzer manifest permissions avenelle-debug.apk
 
-These device checks remain a release gate.
+adb devices -l
+adb shell getprop ro.product.model
+adb shell getprop ro.build.version.release
+adb shell getprop ro.build.version.sdk
+adb install -r avenelle-debug.apk
+adb reverse tcp:8000 tcp:8000
+adb shell am start -n com.mohammedemad333.avenelle/.MainActivity
+```
+
+Use the Android SDK Platform Tools for ADB and the Android SDK tools for APK verification. [ADB reference](https://developer.android.com/tools/adb) · [APK signature verification](https://developer.android.com/tools/apksigner) On macOS, `shasum -a 256 -c SHA256SUMS` is equivalent. Sign in through the app with account A and open **Actions** from the conversation drawer. Enable only the capability under test. For offline cases, sign in first, remove the debug tunnel with `adb reverse --remove tcp:8000`, and disable Wi-Fi and mobile data. Re-enable networking and restore the tunnel before signing in after a process restart. Verify the tunnel again after reboot.
+
+For a test that reproduces a defect, take a short process-scoped capture beginning just before the steps. In another terminal:
+
+```sh
+AVENELLE_PACKAGE=com.mohammedemad333.avenelle
+AVENELLE_APP_PID="$(adb shell pidof -s "$AVENELLE_PACKAGE" | tr -d '\r')"
+test -n "$AVENELLE_APP_PID" &&
+  adb logcat -T 1 --pid="$AVENELLE_APP_PID" -v threadtime > avenelle-device-local.log
+```
+
+Stop collection with Ctrl+C. Start a new capture after a process change. For reminder tests, record the actual notification arrival, scheduled time, timezone, power state, and visible row status. Keep only short, sanitized excerpts and note when the app emitted no relevant log. Remove device serials, account IDs, tokens, emails, note text, reminder titles, URL queries, and unrelated notification content before sharing. Keep raw files local and use only synthetic content.
+
+## Physical test procedure
+
+### App launcher
+
+| ID | Steps | Expected |
+|---|---|---|
+| APP-01 | Enable **Installed apps**, open the picker, choose a benign installed test app, confirm its exact target and observe the foreground app. Return to Avenelle and check Action History. | One launch. The history reports Android accepted the handoff. That result does not verify what the other app did after opening. |
+| APP-02 | On a disposable device, select a test app, then remove it through Settings before resuming approval. Reopen the picker. If the device supports split-screen and the approval remains valid, also exercise removal immediately before confirmation. | The removed app is absent on refresh. The stale proposal is invalidated or Android rejects the unavailable target. No substitute app launches. Record which guard fired. |
+| APP-03 | Repeat APP-02 by disabling the test app rather than uninstalling it. Re-enable it after the test. | The disabled app is absent on refresh. A stale proposal cannot launch it. Record whether lifecycle invalidation or the native availability check handled the case. |
+| APP-04 | Leave **Installed apps** off, request an app action from chat and decline any proposal. Enable the capability, open a valid proposal and reject it. | No app launch occurs. The permission gate and the explicit rejection both prevent execution. |
+
+### Private notes
+
+| ID | Steps | Expected |
+|---|---|---|
+| NOTE-01 | Create a note with a unique synthetic marker, edit it, search by the new and old terms, reject deletion once, then confirm deletion. | The edit and search results reflect the saved data. Rejection preserves it. Confirmed deletion removes it from search and the visible list. |
+| NOTE-02 | Save a second synthetic note. With the signed-in session active, disconnect networking and remove the ADB reverse mapping. Read and edit the note. Reconnect, force-stop or close the app, relaunch, sign back into A and search. | Local reads and edits work offline within the active session. The edit survives process restart and same-account sign-in. |
+| NOTE-03 | Save different markers under accounts A and B. Sign out of A, sign into B, search for both markers, then switch back to A. Check permission preferences and Action History as well. | Each account sees only its own notes, permissions and history. |
+| NOTE-04 | With a synthetic note saved, run the storage check below. Recheck after confirmed deletion and after uninstall/reinstall or app-data clear on the dedicated test handset. For backup and restore, use disposable source and destination devices with the same test account. | The note snapshot is under `no_backup` and the synthetic plaintext is absent from its stored bytes. Deletion survives restart. A fresh install or data clear leaves no note. Record separately whether cloud restore and OEM device-to-device transfer were actually exercised. |
+| NOTE-05 | Create a synthetic note with memory disabled. Inspect the assistant memory list and repeat with memory enabled if the development environment supports memory. | The note remains a private action note and does not appear in memory or memory suggestions. |
+
+For NOTE-04, inspect filenames locally only. From the local listing, substitute the exact filename for account A into the command. The debug package must support `run-as`. This check reports only whether the synthetic plaintext marker was found.
+
+```sh
+adb shell run-as com.mohammedemad333.avenelle ls no_backup
+AVENELLE_TEST_BLOB='no_backup/action-store-REPLACE_WITH_TEST_ACCOUNT_UUID.aes'
+set -o pipefail
+adb exec-out run-as com.mohammedemad333.avenelle cat "$AVENELLE_TEST_BLOB" |
+  python3 -c 'import sys; data=sys.stdin.buffer.read(); assert len(data)>=28; assert b"AVENELLE_NOTE_TEST_A" not in data; print("synthetic plaintext marker absent")'
+```
+
+Save the note containing `AVENELLE_NOTE_TEST_A` before running the check. Source review shows AES-256-GCM with an account-bound Android Keystore alias. The device check corroborates storage location and plaintext absence. Treat actual backup/restore or OEM migration as a separate observation. Only clear test data after recording the earlier persistence and isolation results.
+
+### Reminders
+
+Inexact alarms can be delayed by Android, Doze and vendor battery policy. **An inexact alarm is not guaranteed to fire at the requested time.** Record the requested and actual instants with timezone and elapsed difference. Use a generous observation window, such as 30 minutes past the requested time, and record missing delivery with that window and the relevant device state. Extend observation when the device is intentionally idle or restricted. A registration status is not evidence that a notification appeared.
+
+| ID | Steps | Expected |
+|---|---|---|
+| REM-01 | On Android 13+, enable **Reminder notifications**, start a new reminder and grant the Android permission. Approve a synthetic reminder scheduled for a future time. Observe the notification shade without opening the app first. | The reminder is listed as pending or scheduled. One generic notification eventually appears and the app later reports posted. Private titles stay inside Avenelle. |
+| REM-02 | Start with Android notification permission denied. Attempt to schedule. Grant it and schedule a second reminder. Revoke Android notification permission before delivery, then inspect status after the due window. Repeat using the app capability switch before another reminder becomes due. | Denial is visible and prevents confirmed scheduling. Android permission revocation prevents visible delivery and is reported when the receiver runs. Turning off the app capability cancels its pending reminders. |
+| REM-03 | Schedule two distinct reminders. Edit the first to a later time, cancel the second and observe the two original windows plus the edited one. | No notification for the cancelled reminder. The edited reminder uses the new instant only and posts at most once. |
+| REM-04 | Schedule a reminder and remove Avenelle from recent apps without force-stopping it. Leave the app closed through the delivery window. Open it afterward and inspect the row. | One pending reminder survives the process lifecycle and no duplicate notification is posted. |
+| REM-05 | Schedule a reminder far enough ahead to reboot. Reboot, unlock the device, and wait through the delivery window before opening Avenelle. Record boot, unlock and notification times. | The boot receiver restores the pending reminder. Only one generic notification is posted within the observed conditions. Record any restriction or delay. |
+| REM-06 | Schedule a future reminder, then run `adb shell am force-stop com.mohammedemad333.avenelle` on the disposable handset. Wait through its due time. Explicitly relaunch and observe recovery. | Android may suppress alarms while force-stopped. Once the app is launched again it restores the still-pending reminder without posting duplicates. Record both phases and actual delivery. |
+| REM-07 | Approve a reminder while in zone X. Note its UTC instant. Change to zone Y in Android Settings, relaunch if needed, and compare the listed time. Exercise a forward DST gap when a suitable test date and zone are available. | The saved instant stays fixed. The display uses the local timezone. A nonexistent local wall time is rejected during selection or validation. |
+| REM-08 | Schedule a reminder, unplug the device and enable battery saver or the OEM restricted mode. Let it idle with the screen off, record delivery or lack of delivery, then restore normal power settings and continue observation. | Delayed delivery is possible. An approved pending reminder has at most one notification when the OS allows delivery. Record battery policy, idle duration and whether reopening was necessary. |
+
+### Action authorization
+
+| ID | Steps | Expected |
+|---|---|---|
+| AUTH-01 | Open an app or URL approval, press **Reject**, and inspect Action History. | The action is rejected and no external activity starts. |
+| AUTH-02 | Open an approval and keep Avenelle foreground. Keep the screen awake for at least 65 seconds, then approve. Repeat with a fresh proposal. | The expired dialog cannot execute. Only the fresh dialog can be approved. |
+| AUTH-03 | Approve a benign app or URL once. Try a rapid repeated tap, then return and reopen Action History or the original command without approving again. | At most one external handoff. History does not replay an approval. Any new execution requires a fresh approval. |
+| AUTH-04 | Open review for one destination. Cancel or dismiss, change the destination in a new proposal, and try to use the first proposal as approval for the second. The stock UI has no payload mutation control, so use the unit regression below for direct payload binding. | The changed destination shows its own approval. The prior approval cannot authorize it. Record the UI observation separately from the regression. |
+| AUTH-05 | Begin approval in A. Leave or dismiss review, sign out, sign into B and attempt to resume the previous operation. For a direct cross-account grant attempt, run the account-isolation unit regression below. | B cannot resume or execute A's proposal or reuse its record. |
+| AUTH-06 | While an approval is open, background Avenelle or lock the device. Resume and attempt approval. Repeat during review or dispatch where timing permits and note the lifecycle point. | A stale approval cannot execute after backgrounding. A handoff already accepted by Android can complete independently of Avenelle's foreground state. |
+| AUTH-07 | On the test handset, attempt to terminate Avenelle just after approving a benign handoff, before a terminal history write. Relaunch, sign in again and watch both history and the external app. If the timing window cannot be reached, mark this device case Blocked and cite the deterministic regression separately. | If execution was interrupted after the durable record, history shows an uncertain outcome and Avenelle does not reissue the handoff. A handoff that finished before interruption can show a terminal result. |
+
+The stock APK does not expose a grant injection interface. For direct replay, payload substitution, cross-account grant reuse, and interrupted persistence, use the existing synthetic-port regression `flutter test test/action_engine_test.dart` from the exact checkout. Its verdict does not replace device observations. Never weaken the production checks or modify the installed APK to force a pass.
+
+### URLs and accessibility
+
+| ID | Steps | Expected |
+|---|---|---|
+| URL-01 | Open a synthetic HTTPS destination such as `https://example.org/check?case=1`. Compare scheme, host, path and query in the dialog before approving. Observe the app that handles the intent. | The displayed destination matches the candidate. Approval produces one Android handoff to that URL. Redirects from the destination are outside Avenelle's result verification. |
+| URL-02 | Enter inert test strings such as `http://example.org`, `javascript:example` or `intent://example` in the Avenelle link flow. | The operation reports an invalid action and no external activity starts. |
+| URL-03 | Enter `https://`, `https://user@example.org` and `https://example.org:abc` in the same flow. | Malformed or ambiguous authority is rejected and no external activity starts. |
+| A11Y-01 | Enable TalkBack, navigate permission switches, the launcher picker and a URL approval. Move forward and backward through the dialog and cancel using the screen reader. | The operation, consequence, destination, approval, rejection, and recorded result are understandable and focus order is usable. |
+| A11Y-02 | Set Avenelle to Arabic, use an Arabic note and reminder, and review a package or HTTPS destination at normal and large text sizes. | Navigation and dialog layout are RTL. Exact LTR identifiers and URLs remain readable. Key text and controls are visible or reachable by scrolling. |
+| A11Y-03 | Reject one action and complete another. Compare the visible and TalkBack history readout while ignoring color. Exercise an expired or denied action as well. | Status and result are conveyed by words and accessible labels. Color is supplementary. |
+
+## Actual device test record
+
+**Initial observation on December 10, 2026** — `adb devices -l` returned an empty device list. No physical cases were executed. Every entry below applies to build `888e7750b9b52e89a88d522d1a085671844a9993`. Expected behavior and intended steps are defined by ID above. A dash indicates a field awaits a device run.
+
+| ID | Device model | Android version | Steps executed | Actual behavior | Status | Sanitized logs |
+|---|---|---|---|---|---|---|
+| APP-01 | — | — | — | — | Pending | — |
+| APP-02 | — | — | — | — | Pending | — |
+| APP-03 | — | — | — | — | Pending | — |
+| APP-04 | — | — | — | — | Pending | — |
+| NOTE-01 | — | — | — | — | Pending | — |
+| NOTE-02 | — | — | — | — | Pending | — |
+| NOTE-03 | — | — | — | — | Pending | — |
+| NOTE-04 | — | — | — | — | Pending | — |
+| NOTE-05 | — | — | — | — | Pending | — |
+| REM-01 | — | — | — | — | Pending | — |
+| REM-02 | — | — | — | — | Pending | — |
+| REM-03 | — | — | — | — | Pending | — |
+| REM-04 | — | — | — | — | Pending | — |
+| REM-05 | — | — | — | — | Pending | — |
+| REM-06 | — | — | — | — | Pending | — |
+| REM-07 | — | — | — | — | Pending | — |
+| REM-08 | — | — | — | — | Pending | — |
+| AUTH-01 | — | — | — | — | Pending | — |
+| AUTH-02 | — | — | — | — | Pending | — |
+| AUTH-03 | — | — | — | — | Pending | — |
+| AUTH-04 | — | — | — | — | Pending | — |
+| AUTH-05 | — | — | — | — | Pending | — |
+| AUTH-06 | — | — | — | — | Pending | — |
+| AUTH-07 | — | — | — | — | Pending | — |
+| URL-01 | — | — | — | — | Pending | — |
+| URL-02 | — | — | — | — | Pending | — |
+| URL-03 | — | — | — | — | Pending | — |
+| A11Y-01 | — | — | — | — | Pending | — |
+| A11Y-02 | — | — | — | — | Pending | — |
+| A11Y-03 | — | — | — | — | Pending | — |
+
+For each device and rerun, fill in the test ID, device model, Android version and API level, exact APK commit, steps actually executed, expected behavior from the plan, actual behavior, local timestamp and timezone, and sanitized evidence. Use **Pass** when observed behavior matches, **Fail** for a reproducible discrepancy, and **Blocked** when a prerequisite or reproducible timing window is unavailable. Keep **Pending** for unexecuted cases. For a failure, reproduce on the same APK with controlled settings. Record the test ID and sanitized evidence, then isolate the cause and add a targeted regression on a separate fix branch. Preserve authorization and Android permission checks.
+
+## Automated evidence and integration gate
+
+Exact-head CI covers 66 PostgreSQL tests, 48 Flutter tests, Kotlin JVM destination tests, and the Android debug build. Flutter uses synthetic Android ports for approval, account, reminder, and uncertain-execution checks. These results provide separate evidence from the hardware record.
+
+After the approved avatar merge, synchronize the Action Engine branch with updated main, preserve both APK branch conditions and ADR rows, and rerun CI on the integrated candidate. Test the combined APK with microphone readiness, TTS, reduced motion, and the actions in this document. Keep production registration disabled until email ownership verification and account recovery are implemented and verified. Production deployment and public release follow a separate approval.
