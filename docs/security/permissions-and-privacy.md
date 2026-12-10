@@ -139,3 +139,7 @@ Migration 0004 requires the runtime role to have `SELECT, INSERT, UPDATE, DELETE
 ## Memory controls
 
 Device and cloud memory have distinct opt-in settings. Android device-only notes never enter the cloud outbox or a model prompt. The backend applies account ownership, retention, and per-conversation controls before populating a mock context. See the [memory and retention policy](memory-and-data-retention.md).
+
+## Animated avatar
+
+The portrait receives presentation states and approximate playback activity from the existing voice bridge. Its assets and rendering stay on the device and introduce no camera, microphone, network, or storage permissions. The avatar does not receive recordings, transcripts, memory records, account identifiers, or provider credentials. Visibility and motion preferences only control the portrait.

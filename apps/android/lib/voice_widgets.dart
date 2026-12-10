@@ -19,7 +19,8 @@ class VoiceStatus extends StatelessWidget {
           VoicePhase.starting => 'voiceStarting',
           VoicePhase.listening => 'voiceListening',
           VoicePhase.transcribing => 'voiceTranscribing',
-          VoicePhase.speaking => 'voiceSpeaking',
+          VoicePhase.speaking =>
+            voice.playbackActive ? 'voiceSpeaking' : 'avatarPreparingSpeech',
           VoicePhase.stopped => 'voiceStopped',
           VoicePhase.offline => 'voiceOffline',
           VoicePhase.denied => 'voiceDenied',

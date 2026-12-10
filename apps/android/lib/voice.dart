@@ -21,6 +21,7 @@ enum VoiceEventType {
   transcribing,
   partial,
   finalText,
+  speechStarted,
   speechDone,
   interrupted,
   error,
@@ -131,6 +132,10 @@ class VoiceController extends ChangeNotifier {
       phase == VoicePhase.transcribing;
   bool get active => _active != null;
 
+  bool _playbackActive = false;
+  bool get playbackActive => _playbackActive;
+  bool get microphoneActive => active && phase == VoicePhase.listening;
+
   void configure(VoiceSettings value) {
     settings = value;
     notifyListeners();
@@ -226,6 +231,7 @@ class VoiceController extends ChangeNotifier {
   void _finish(VoicePhase next, {String? code}) {
     _deadline?.cancel();
     _active = null;
+    _playbackActive = false;
     partial = '';
     failure = code;
     phase = next;
@@ -271,6 +277,10 @@ class VoiceController extends ChangeNotifier {
       case VoiceEventType.finalText:
         onTranscript(event.value);
         _finish(VoicePhase.idle);
+      case VoiceEventType.speechStarted:
+        if (phase != VoicePhase.speaking) return;
+        _playbackActive = true;
+        notifyListeners();
       case VoiceEventType.speechDone:
         _finish(VoicePhase.idle);
       case VoiceEventType.interrupted:

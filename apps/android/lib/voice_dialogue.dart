@@ -67,8 +67,7 @@ class VoiceDialogue extends ChangeNotifier {
   bool get canInterrupt =>
       phase == DialoguePhase.thinking || phase == DialoguePhase.speaking;
   bool get micActive =>
-      phase == DialoguePhase.listening &&
-      {VoicePhase.starting, VoicePhase.listening}.contains(voice.phase);
+      phase == DialoguePhase.listening && !muted && voice.microphoneActive;
 
   void _set(DialoguePhase next, {String? failure}) {
     phase = next;
@@ -182,7 +181,7 @@ class VoiceDialogue extends ChangeNotifier {
             } else if (event.kind == 'done' && event.value == 'cancelled') {
               _turn = null;
               _stream = null;
-              _set(DialoguePhase.paused);
+              _set(DialoguePhase.paused, failure: 'voiceInterrupted');
             } else {
               _streamFailed(id, const ApiFailure('generation_failed'));
             }

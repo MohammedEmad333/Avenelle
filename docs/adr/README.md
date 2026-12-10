@@ -13,6 +13,7 @@ Accepted decisions are historical records. Do not silently rewrite an accepted d
 | [0005](0005-provider-eligibility-and-credentials.md) | Provider eligibility and credential ownership | Accepted |
 | [0006](0006-realtime-voice-sessions.md) | Conversational voice leases and audio transport boundaries | Accepted |
 | [0007](0007-encrypted-memory-and-synchronization.md) | Encrypted memory and synchronization | Accepted |
+| [0008](0008-flutter-avatar-rendering.md) | Flutter avatar rendering | Proposed |
 
 ## Status definitions
 

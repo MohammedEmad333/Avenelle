@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'avatar/avatar_state.dart';
+import 'avatar/avatar_view.dart';
 import 'strings.dart';
 import 'voice.dart';
 import 'voice_dialogue.dart';
@@ -12,10 +14,12 @@ class VoiceConversationScreen extends StatelessWidget {
     required this.dialogue,
     required this.arabic,
     required this.onSignOut,
+    this.avatar = const AvatarPreferences(),
   });
 
   final VoiceDialogue dialogue;
   final bool arabic;
+  final AvatarPreferences avatar;
   final VoidCallback onSignOut;
 
   String tr(String key) => label(key, arabic);
@@ -51,29 +55,25 @@ class VoiceConversationScreen extends StatelessWidget {
 
   Widget _body(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final phase = dialogue.phase;
     final voice = dialogue.voice;
-    final audioActive = dialogue.micActive || phase == DialoguePhase.speaking;
+    final activity = dialogueAvatarActivity(dialogue);
     final span = dialogue.duration.inSeconds;
-    final phaseLabel = tr(switch (phase) {
-      DialoguePhase.ready => 'dialogueReady',
-      DialoguePhase.connecting => 'dialogueConnecting',
-      DialoguePhase.listening =>
-        voice.phase == VoicePhase.permission
-            ? 'voicePermission'
-            : voice.phase == VoicePhase.transcribing
-            ? 'voiceTranscribing'
-            : voice.phase == VoicePhase.starting
-            ? 'voiceStarting'
-            : 'voiceListening',
-      DialoguePhase.thinking => 'thinking',
-      DialoguePhase.speaking => 'voiceSpeaking',
-      DialoguePhase.paused => 'dialoguePaused',
-      DialoguePhase.offline => 'offline',
-      DialoguePhase.error => 'voiceError',
-      DialoguePhase.stopped => 'voiceStopped',
-    });
+    final phaseLabel = tr(
+      activity == AvatarActivity.idle
+          ? switch (phase) {
+              DialoguePhase.ready => 'dialogueReady',
+              DialoguePhase.connecting => 'dialogueConnecting',
+              DialoguePhase.listening =>
+                voice.phase == VoicePhase.permission
+                    ? 'voicePermission'
+                    : 'voiceStarting',
+              DialoguePhase.speaking => 'avatarPreparingSpeech',
+              DialoguePhase.stopped => 'voiceStopped',
+              _ => 'dialoguePaused',
+            }
+          : activity.labelKey,
+    );
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 650),
@@ -84,40 +84,22 @@ class VoiceConversationScreen extends StatelessWidget {
             children: [
               Text(tr('dialogueProcessing'), textAlign: TextAlign.center),
               const SizedBox(height: 26),
-              Semantics(
-                liveRegion: true,
-                label: phaseLabel,
-                excludeSemantics: true,
-                child: Center(
-                  child: AnimatedContainer(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 260),
-                    width: audioActive ? 112 : 92,
-                    height: audioActive ? 112 : 92,
-                    decoration: BoxDecoration(
-                      color: colors.surfaceContainerHighest,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        width: audioActive ? 4 : 2,
-                        color: dialogue.micActive
-                            ? colors.secondary
-                            : colors.primary,
-                      ),
-                    ),
-                    child: Icon(
-                      dialogue.micActive ? Icons.mic : Icons.graphic_eq,
-                      color: colors.secondary,
-                      size: 35,
-                    ),
-                  ),
+              Center(
+                child: AvatarView(
+                  activity: activity,
+                  preferences: avatar,
+                  compactSize: 92,
+                  largeSize: 118,
                 ),
               ),
-              const SizedBox(height: 18),
-              Text(
-                phaseLabel,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleLarge,
+              const SizedBox(height: 14),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  phaseLabel,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleLarge,
+                ),
               ),
               Text(
                 '${span ~/ 60}:${(span % 60).toString().padLeft(2, '0')} · '

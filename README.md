@@ -100,6 +100,7 @@ Use a **disposable** PostgreSQL instance for integration tests. The suite applie
 # Set AVENELLE_TEST_DATABASE_URL to the disposable database, separate from AVENELLE_DATABASE_URL.
 python -m pip install -r requirements-dev.txt
 ruff check .
+ruff format --check .
 PYTHONPATH=. pytest -q
 pip-audit --disable-pip --no-deps -r requirements.txt
 ```
@@ -125,3 +126,7 @@ Use the [voice architecture](docs/architecture/voice.md) and [physical validatio
 ## Memory
 
 The Memory section defaults to off. Enable device memory for on-device notes, and separately opt in to sync only selected notes. A server key is optional in development and required for cloud memory. See [memory architecture](docs/architecture/memory.md), [retention and encryption](docs/security/memory-and-data-retention.md), and the [Android device checklist](docs/testing/android-memory-validation.md).
+
+## Animated assistant
+
+Avenelle's provisional portrait uses bundled Flutter vector artwork. It is available on the assistant and voice screens with a preview and appearance controls in Settings. Playback animation follows local Android TTS events with approximate mouth motion. See the [avatar architecture](docs/architecture/avatar.md), [character design](docs/design/character-identity.md), and [Android avatar validation](docs/testing/android-avatar-validation.md).
