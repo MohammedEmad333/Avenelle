@@ -15,8 +15,12 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
-internal class MemoryBridge(private val activity: Activity, messenger: BinaryMessenger) {
-    private val channel = MethodChannel(messenger, "avenelle/memory")
+internal class MemoryBridge(
+    private val activity: Activity,
+    messenger: BinaryMessenger,
+    private val namespace: String = "memory",
+) {
+    private val channel = MethodChannel(messenger, "avenelle/$namespace")
     private val io = Executors.newSingleThreadExecutor()
     private val ownerId = Regex("[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}")
     private val limit = 768 * 1024
@@ -37,8 +41,8 @@ internal class MemoryBridge(private val activity: Activity, messenger: BinaryMes
         }
         io.execute {
             val response = runCatching {
-                val file = AtomicFile(File(activity.noBackupFilesDir, "memory-$owner.aes"))
-                val alias = "avenelle.memory.v1.$owner"
+                val file = AtomicFile(File(activity.noBackupFilesDir, "$namespace-$owner.aes"))
+                val alias = "avenelle.$namespace.v1.$owner"
                 val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
                 when (call.method) {
                     "read" -> read(file, keys, alias)

@@ -1,4 +1,4 @@
-"""Limit memory mutation bodies before framework JSON parsing."""
+"""Limit memory and action request bodies before framework JSON parsing."""
 
 from starlette.responses import JSONResponse
 
@@ -13,7 +13,7 @@ class MemoryBodyLimit:
         if (
             scope["type"] != "http"
             or scope["method"] not in ("POST", "PUT", "PATCH")
-            or not scope["path"].startswith("/v1/memory")
+            or not scope["path"].startswith(("/v1/memory", "/v1/actions"))
         ):
             await self.app(scope, receive, send)
             return
@@ -26,7 +26,7 @@ class MemoryBodyLimit:
             part = message.get("body", b"")
             if len(body) + len(part) > MEMORY_BODY_LIMIT:
                 response = JSONResponse(
-                    {"detail": "Memory request is too large"},
+                    {"detail": "Request is too large"},
                     status_code=413,
                     headers={"Cache-Control": "no-store"},
                 )

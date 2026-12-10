@@ -122,6 +122,11 @@ Open **Voice conversation** from the chat toolbar and read the processing disclo
 
 Use the [voice architecture](docs/architecture/voice.md) and [physical validation checklist](docs/testing/android-voice-validation.md). CI publishes a private debug artifact for the voice branch and `main`. Follow the checklist's USB and development API setup.
 
+
+## Android actions
+
+Open **Actions** from the conversation drawer. Choose the permissions you want to enable and review the exact details before opening an app or website, changing a note, or scheduling a reminder. The chat composer recognizes supported Arabic and English action commands. Read-only operations and private notes work offline within an authenticated session. See the [Action Engine](docs/architecture/action-engine.md) and [debug installation and validation](docs/testing/android-action-validation.md).
+
 ## Memory
 
 The Memory section defaults to off. Enable device memory for on-device notes, and separately opt in to sync only selected notes. A server key is optional in development and required for cloud memory. See [memory architecture](docs/architecture/memory.md), [retention and encryption](docs/security/memory-and-data-retention.md), and the [Android device checklist](docs/testing/android-memory-validation.md).
