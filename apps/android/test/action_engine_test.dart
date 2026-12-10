@@ -264,6 +264,9 @@ void main() {
       await engine.setPermission(ActionPermission.web, true);
       await tester.pumpWidget(
         MaterialApp(
+          locale: const Locale('ar'),
+          supportedLocales: const [Locale('ar')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: Directionality(
             textDirection: TextDirection.rtl,
             child: ActionScreen(

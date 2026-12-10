@@ -458,7 +458,8 @@ class _ActionScreenState extends State<ActionScreen>
           children: [
             if (_status case final value?)
               Semantics(liveRegion: true, child: Text(value)),
-            if (_busy) const LinearProgressIndicator(),
+            if (_busy && (ModalRoute.isCurrentOf(context) ?? true))
+              const LinearProgressIndicator(),
             if (_ready) ...[
               Text(
                 tr('Action permissions', 'أذونات الإجراءات'),
