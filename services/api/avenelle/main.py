@@ -33,8 +33,12 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings.from_env()
     app.state.settings = settings
     app.state.dummy_password_hash = password_hasher.hash(token_urlsafe(32))
-    app.state.credential_vault = CredentialVault.from_file(environ.get("AVENELLE_PROVIDER_KEY_FILE"))
-    app.state.memory_vault = MemoryVault.from_file(environ.get("AVENELLE_MEMORY_KEY_FILE"))
+    app.state.credential_vault = CredentialVault.from_file(
+        environ.get("AVENELLE_PROVIDER_KEY_FILE")
+    )
+    app.state.memory_vault = MemoryVault.from_file(
+        environ.get("AVENELLE_MEMORY_KEY_FILE")
+    )
     app.state.proposal_engine = MockProposalEngine()
     engine = make_engine(settings.database)
     app.state.engine = engine
@@ -65,7 +69,9 @@ async def validation_error(_: Request, __: RequestValidationError) -> JSONRespon
 
 
 @app.middleware("http")
-async def handle_errors(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+async def handle_errors(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
     try:
         response = await call_next(request)
     except (OperationalError, TimeoutError):
@@ -75,7 +81,9 @@ async def handle_errors(request: Request, call_next: Callable[[Request], Awaitab
         logger.error("Unhandled request failure")
         response = JSONResponse({"detail": "Internal server error"}, status_code=500)
 
-    if request.scope["path"].startswith(("/v1/auth/", "/v1/chat/", "/v1/providers", "/v1/voice/", "/v1/memory")):
+    if request.scope["path"].startswith(
+        ("/v1/auth/", "/v1/chat/", "/v1/providers", "/v1/voice/", "/v1/memory")
+    ):
         response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -89,15 +97,31 @@ def live() -> dict[str, str]:
 @app.get(
     "/health/ready",
     tags=["health"],
-    responses={503: {"model": dict[str, str], "description": "Database or schema unavailable"}},
+    responses={
+        503: {"model": dict[str, str], "description": "Database or schema unavailable"}
+    },
 )
 def ready(request: Request, response: Response) -> dict[str, str]:
     """Probe PostgreSQL and the authentication schema."""
     try:
         with request.app.state.engine.connect() as connection:
-            revision = connection.scalar(text("SELECT version_num FROM alembic_version"))
+            revision = connection.scalar(
+                text("SELECT version_num FROM alembic_version")
+            )
             if revision == "0005_memory":
-                for table in (accounts, sessions, rate_limits, conversations, messages, generations, provider_credentials, voice_sessions, memories, memory_operations, memory_settings):
+                for table in (
+                    accounts,
+                    sessions,
+                    rate_limits,
+                    conversations,
+                    messages,
+                    generations,
+                    provider_credentials,
+                    voice_sessions,
+                    memories,
+                    memory_operations,
+                    memory_settings,
+                ):
                     connection.execute(select(table).limit(0))
                 return {"status": "ready"}
     except SQLAlchemyError:

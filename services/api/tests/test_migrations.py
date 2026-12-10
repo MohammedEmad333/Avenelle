@@ -28,7 +28,6 @@ def test_upgrade_downgrade_and_model_drift(database_env: None) -> None:
         engine.dispose()
 
 
-
 def test_chat_rollback_preserves_accounts(database_env: None) -> None:
     config = Config("alembic.ini")
     engine = make_engine(DatabaseSettings.from_env())
@@ -36,13 +35,21 @@ def test_chat_rollback_preserves_accounts(database_env: None) -> None:
         command.upgrade(config, "head")
         owner = uuid4()
         with engine.begin() as connection:
-            connection.execute(insert(accounts).values(
-                id=owner, email=f"{owner}@example.com", password_hash="synthetic", created_at=func.now(),
-            ))
+            connection.execute(
+                insert(accounts).values(
+                    id=owner,
+                    email=f"{owner}@example.com",
+                    password_hash="synthetic",
+                    created_at=func.now(),
+                )
+            )
         command.downgrade(config, "0001_accounts_sessions")
         assert "messages" not in inspect(engine).get_table_names()
         with engine.connect() as connection:
-            assert connection.scalar(select(accounts.c.id).where(accounts.c.id == owner)) == owner
+            assert (
+                connection.scalar(select(accounts.c.id).where(accounts.c.id == owner))
+                == owner
+            )
         command.upgrade(config, "head")
         assert "messages" in inspect(engine).get_table_names()
     finally:

@@ -1,7 +1,7 @@
 # ADR 0007 — Encrypted memory and synchronization
 
 **Date:** 2026-12-09  
-**Status:** Proposed
+**Status:** Accepted
 
 ## Context
 

@@ -12,13 +12,18 @@ from avenelle.main import app
 def test_startup_validates_required_settings(monkeypatch) -> None:
     monkeypatch.setenv("AVENELLE_ENV", "development")
     monkeypatch.setenv("AVENELLE_DATABASE_URL", "invalid-marker")
-    with pytest.raises(RuntimeError, match="AVENELLE_DATABASE_URL") as failure, TestClient(app):
+    with (
+        pytest.raises(RuntimeError, match="AVENELLE_DATABASE_URL") as failure,
+        TestClient(app),
+    ):
         pytest.fail("Startup accepted invalid configuration")
     assert "invalid-marker" not in str(failure.value)
     assert failure.value.__suppress_context__
 
 
-def test_production_requires_ca_and_disallows_dsn_overrides(monkeypatch, tmp_path) -> None:
+def test_production_requires_ca_and_disallows_dsn_overrides(
+    monkeypatch, tmp_path
+) -> None:
     monkeypatch.setenv("AVENELLE_ENV", "production")
     url = "postgresql+psycopg://avenelle:synthetic@test.example/avenelle"
     monkeypatch.setenv("AVENELLE_DATABASE_URL", url)
@@ -52,10 +57,15 @@ def test_production_requires_ca_and_disallows_dsn_overrides(monkeypatch, tmp_pat
         Settings.from_env()
 
 
-@pytest.mark.parametrize(("variable", "value"), [("RATE_LIMIT_SECRET", "bad"), ("SESSION_TTL_SECONDS", "901")])
+@pytest.mark.parametrize(
+    ("variable", "value"),
+    [("RATE_LIMIT_SECRET", "bad"), ("SESSION_TTL_SECONDS", "901")],
+)
 def test_invalid_settings_rejected(monkeypatch, variable: str, value: str) -> None:
     monkeypatch.setenv("AVENELLE_ENV", "development")
-    monkeypatch.setenv("AVENELLE_DATABASE_URL", "postgresql+psycopg://user@test.example/test")
+    monkeypatch.setenv(
+        "AVENELLE_DATABASE_URL", "postgresql+psycopg://user@test.example/test"
+    )
     monkeypatch.setenv("AVENELLE_RATE_LIMIT_SECRET", token_hex(32))
     monkeypatch.setenv("AVENELLE_SESSION_TTL_SECONDS", "900")
     monkeypatch.setenv(f"AVENELLE_{variable}", value)

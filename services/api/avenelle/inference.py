@@ -49,7 +49,9 @@ class ProviderStream(Protocol):
 class Provider(Protocol):
     capability: Capability
 
-    def stream(self, messages: tuple[PromptMessage, ...], tone: Tone) -> ProviderStream: ...
+    def stream(
+        self, messages: tuple[PromptMessage, ...], tone: Tone
+    ) -> ProviderStream: ...
 
 
 class RouteDenied(Exception):
@@ -69,7 +71,11 @@ class Registry:
 
     def route(self, model: str, target: Target, policy: RequestPolicy) -> Provider:
         provider = self.providers.get(model)
-        if provider is None or provider.capability.target != target or not provider.capability.streaming_text:
+        if (
+            provider is None
+            or provider.capability.target != target
+            or not provider.capability.streaming_text
+        ):
             raise RouteDenied
         if target is Target.CLOUD and not policy.allow_cloud:
             raise RouteDenied
@@ -82,7 +88,9 @@ class Registry:
 class MockProvider:
     capability = Capability("avenelle-mock", Target.MOCK, 12000, 1200, 0)
 
-    async def stream(self, messages: tuple[PromptMessage, ...], tone: Tone) -> AsyncIterator[str]:
+    async def stream(
+        self, messages: tuple[PromptMessage, ...], tone: Tone
+    ) -> AsyncIterator[str]:
         message = messages[-1].text
         arabic = any("\u0600" <= character <= "\u06ff" for character in message)
         if arabic:

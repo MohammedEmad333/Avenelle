@@ -24,7 +24,13 @@ sessions = Table(
     "access_sessions",
     metadata,
     Column("token_digest", LargeBinary(32), primary_key=True),
-    Column("account_id", Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False, index=True),
+    Column(
+        "account_id",
+        Uuid,
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    ),
     Column("expires_at", DateTime(timezone=True), nullable=False, index=True),
 )
 rate_limits = Table(
@@ -36,11 +42,18 @@ rate_limits = Table(
 )
 
 provider_credentials = Table(
-    "provider_credentials", metadata,
-    Column("account_id", Uuid, ForeignKey("accounts.id", ondelete="CASCADE"), primary_key=True),
+    "provider_credentials",
+    metadata,
+    Column(
+        "account_id",
+        Uuid,
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        primary_key=True,
+    ),
     Column("provider", String(16), primary_key=True),
     Column("revision", Uuid, nullable=False),
     Column("sealed", LargeBinary, nullable=False),
-    CheckConstraint("provider IN ('gemini', 'openrouter')", name="ck_provider_credentials_provider"),
+    CheckConstraint(
+        "provider IN ('gemini', 'openrouter')", name="ck_provider_credentials_provider"
+    ),
 )
-

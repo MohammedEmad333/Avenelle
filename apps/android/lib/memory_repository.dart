@@ -156,7 +156,7 @@ class MemoryRepository {
   Future<void> configure(bool allowMemory, bool allowSync) async {
     enabled = allowMemory;
     if (!allowSync) syncEnabled = false;
-    if (!allowSync && _epoch == null) {
+    if (!allowSync && _epoch == null && !_settingsPending) {
       await _persist();
       return;
     }

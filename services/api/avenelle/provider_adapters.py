@@ -52,14 +52,21 @@ class Eligibility:
     openrouter_endpoint: str | None = None
 
     def permits(
-        self, owner: str, revision: str, provider: ProviderName, model: DiscoveredModel, now: datetime,
+        self,
+        owner: str,
+        revision: str,
+        provider: ProviderName,
+        model: DiscoveredModel,
+        now: datetime,
     ) -> bool:
         if self.checked_at.tzinfo is None or self.expires_at.tzinfo is None:
             return False
         if provider == "openrouter":
             route_verified = bool(
-                self.openrouter_endpoint and MODEL_ID.fullmatch(self.openrouter_endpoint)
-                and ".." not in self.openrouter_endpoint and model.zero_price_text is True
+                self.openrouter_endpoint
+                and MODEL_ID.fullmatch(self.openrouter_endpoint)
+                and ".." not in self.openrouter_endpoint
+                and model.zero_price_text is True
             )
         else:
             route_verified = self.openrouter_endpoint is None
@@ -77,7 +84,11 @@ class Eligibility:
 
 
 def parse_catalog(provider: ProviderName, payload: object) -> list[DiscoveredModel]:
-    rows = payload.get("models" if provider == "gemini" else "data") if isinstance(payload, dict) else None
+    rows = (
+        payload.get("models" if provider == "gemini" else "data")
+        if isinstance(payload, dict)
+        else None
+    )
     if not isinstance(rows, list):
         raise ProviderFailure("invalid_catalog")
     output: dict[str, DiscoveredModel] = {}
@@ -87,8 +98,10 @@ def parse_catalog(provider: ProviderName, payload: object) -> list[DiscoveredMod
         if provider == "gemini":
             raw_id = row.get("name")
             methods = row.get("supportedGenerationMethods")
-            if not isinstance(raw_id, str) or not raw_id.startswith("models/") or (
-                not isinstance(methods, list) or "generateContent" not in methods
+            if (
+                not isinstance(raw_id, str)
+                or not raw_id.startswith("models/")
+                or (not isinstance(methods, list) or "generateContent" not in methods)
             ):
                 continue
             ident = raw_id.removeprefix("models/")
@@ -104,9 +117,15 @@ def parse_catalog(provider: ProviderName, payload: object) -> list[DiscoveredMod
             ):
                 continue
             budget = row.get("context_length")
-            free = isinstance(ident, str) and ident.endswith(":free") and zero_prices(row.get("pricing"))
+            free = (
+                isinstance(ident, str)
+                and ident.endswith(":free")
+                and zero_prices(row.get("pricing"))
+            )
         if isinstance(ident, str) and MODEL_ID.fullmatch(ident) and ".." not in ident:
-            model = DiscoveredModel(ident, budget if type(budget) is int and budget > 0 else None, free)
+            model = DiscoveredModel(
+                ident, budget if type(budget) is int and budget > 0 else None, free
+            )
             if ident in output:
                 raise ProviderFailure("invalid_catalog")
             output[ident] = model
@@ -117,7 +136,10 @@ def zero_prices(value: object) -> bool:
     if not isinstance(value, dict) or not {"prompt", "completion"} <= value.keys():
         return False
     try:
-        return all(type(price) in (str, int) and Decimal(str(price)).is_zero() for price in value.values())
+        return all(
+            type(price) in (str, int) and Decimal(str(price)).is_zero()
+            for price in value.values()
+        )
     except InvalidOperation:
         return False
 
@@ -177,7 +199,11 @@ def decode_delta(raw: bytes) -> str:
         return ""
     choice = choices[0]
     delta = choice.get("delta") if isinstance(choice, dict) else None
-    if not isinstance(delta, dict) or delta.get("tool_calls") or delta.get("function_call"):
+    if (
+        not isinstance(delta, dict)
+        or delta.get("tool_calls")
+        or delta.get("function_call")
+    ):
         raise ProviderFailure("invalid_provider_response")
     text = delta.get("content")
     if text is not None and not isinstance(text, str):
@@ -189,7 +215,11 @@ def decode_delta(raw: bytes) -> str:
 
 class TextAdapter:
     def __init__(
-        self, provider: ProviderName, *, timeout_seconds: float = 15, transport: httpx2.AsyncBaseTransport | None = None,
+        self,
+        provider: ProviderName,
+        *,
+        timeout_seconds: float = 15,
+        transport: httpx2.AsyncBaseTransport | None = None,
     ) -> None:
         if not 0 < timeout_seconds <= 25:
             raise ValueError("Provider timeout must be within the chat deadline")
@@ -200,17 +230,24 @@ class TextAdapter:
     def client(self) -> httpx2.AsyncClient:
         return httpx2.AsyncClient(
             timeout=httpx2.Timeout(self.timeout, connect=min(self.timeout, 4)),
-            follow_redirects=False, trust_env=False, transport=self.transport,
+            follow_redirects=False,
+            trust_env=False,
+            transport=self.transport,
         )
 
     async def discover(self, key: str) -> list[DiscoveredModel]:
         base = ENDPOINTS[self.provider]
         if self.provider == "gemini":
             base = base.removesuffix("/openai")
-        headers = {"Authorization": f"Bearer {key}"} if self.provider == "openrouter" else {"x-goog-api-key": key}
+        headers = (
+            {"Authorization": f"Bearer {key}"}
+            if self.provider == "openrouter"
+            else {"x-goog-api-key": key}
+        )
         try:
             async with (
-                asyncio.timeout(self.timeout), self.client() as client,
+                asyncio.timeout(self.timeout),
+                self.client() as client,
                 client.stream("GET", f"{base}/models", headers=headers) as response,
             ):
                 response_ok(response.status_code)
@@ -226,8 +263,14 @@ class TextAdapter:
             raise ProviderFailure("provider_unavailable") from None
 
     async def stream(
-        self, key: str, owner: str, revision: str, model: DiscoveredModel,
-        evidence: Eligibility, messages: tuple[PromptMessage, ...], tone: Tone,
+        self,
+        key: str,
+        owner: str,
+        revision: str,
+        model: DiscoveredModel,
+        evidence: Eligibility,
+        messages: tuple[PromptMessage, ...],
+        tone: Tone,
     ) -> AsyncIterator[str]:
         system = {
             Tone.BALANCED: "Respond as a helpful AI tool in the user's language.",
@@ -243,25 +286,44 @@ class TextAdapter:
         }
         if self.provider == "openrouter":
             payload["provider"] = {
-                "only": [evidence.openrouter_endpoint], "allow_fallbacks": False, "zdr": True,
-                "data_collection": "deny", "max_price": {"prompt": 0, "completion": 0, "request": 0},
+                "only": [evidence.openrouter_endpoint],
+                "allow_fallbacks": False,
+                "zdr": True,
+                "data_collection": "deny",
+                "max_price": {"prompt": 0, "completion": 0, "request": 0},
             }
-            payload["plugins"] = [{"id": name, "enabled": False} for name in ("web", "file-parser", "response-healing")]
+            payload["plugins"] = [
+                {"id": name, "enabled": False}
+                for name in ("web", "file-parser", "response-healing")
+            ]
         url = f"{ENDPOINTS[self.provider]}/chat/completions"
         deadline = asyncio.get_running_loop().time() + self.timeout
         for attempt in range(2):
-            if not evidence.permits(owner, revision, self.provider, model, datetime.now(UTC)):
+            if not evidence.permits(
+                owner, revision, self.provider, model, datetime.now(UTC)
+            ):
                 raise ProviderFailure("provider_ineligible")
             opened = False
             try:
                 async with self.client() as client:
-                    request = client.build_request("POST", url, headers={"Authorization": f"Bearer {key}"}, json=payload)
+                    request = client.build_request(
+                        "POST",
+                        url,
+                        headers={"Authorization": f"Bearer {key}"},
+                        json=payload,
+                    )
                     async with asyncio.timeout_at(deadline):
                         response = await client.send(request, stream=True)
                     opened = True
                     try:
                         response_ok(response.status_code)
-                        if response.headers.get("content-type", "").split(";", 1)[0].strip().lower() != "text/event-stream":
+                        if (
+                            response.headers.get("content-type", "")
+                            .split(";", 1)[0]
+                            .strip()
+                            .lower()
+                            != "text/event-stream"
+                        ):
                             raise ProviderFailure("invalid_provider_response")
                         events = sse_data(response.aiter_bytes())
                         while True:
@@ -289,13 +351,28 @@ class ApprovedTextProvider:
     """Adapts an authorized route to Avenelle's existing chat stream contract."""
 
     def __init__(
-        self, adapter: TextAdapter, key: str, owner: str, revision: str,
-        model: DiscoveredModel, evidence: Eligibility,
+        self,
+        adapter: TextAdapter,
+        key: str,
+        owner: str,
+        revision: str,
+        model: DiscoveredModel,
+        evidence: Eligibility,
     ) -> None:
         self._adapter, self._key = adapter, key
         self._owner, self._revision = owner, revision
         self._model, self._evidence = model, evidence
         self.capability = Capability(model.id, Target.CLOUD, 12000, 1200, 0)
 
-    def stream(self, messages: tuple[PromptMessage, ...], tone: Tone) -> AsyncIterator[str]:
-        return self._adapter.stream(self._key, self._owner, self._revision, self._model, self._evidence, messages, tone)
+    def stream(
+        self, messages: tuple[PromptMessage, ...], tone: Tone
+    ) -> AsyncIterator[str]:
+        return self._adapter.stream(
+            self._key,
+            self._owner,
+            self._revision,
+            self._model,
+            self._evidence,
+            messages,
+            tone,
+        )

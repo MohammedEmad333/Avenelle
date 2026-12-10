@@ -25,6 +25,7 @@ class TestMemoryCloud implements MemoryCloud {
   bool enabled = false;
   bool syncEnabled = false;
   bool loseReply = false;
+  bool loseSettingsReply = false;
   final seen = <String>{};
   final records = <String, MemoryJson>{};
   final sent = <MemoryJson>[];
@@ -54,6 +55,10 @@ class TestMemoryCloud implements MemoryCloud {
       if (method == 'PUT') {
         enabled = body!['enabled'] as bool;
         syncEnabled = body['sync_enabled'] as bool;
+        if (loseSettingsReply) {
+          loseSettingsReply = false;
+          throw const ApiFailure('offline');
+        }
       }
       return config;
     }
@@ -105,6 +110,28 @@ class TestMemoryCloud implements MemoryCloud {
 }
 
 void main() {
+  test(
+    'revokes server sync after a lost first opt-in acknowledgement',
+    () async {
+      final storage = TestStorage();
+      final cloud = TestMemoryCloud()..loseSettingsReply = true;
+      final first = MemoryRepository('alice', storage, cloud);
+      await expectLater(
+        first.configure(true, true),
+        throwsA(isA<ApiFailure>()),
+      );
+      expect(cloud.syncEnabled, isTrue);
+      expect(first.syncEnabled, isFalse);
+      first.close();
+
+      final restored = MemoryRepository('alice', storage, cloud);
+      await restored.open();
+      await restored.configure(false, false);
+      expect(cloud.enabled, isFalse);
+      expect(cloud.syncEnabled, isFalse);
+    },
+  );
+
   test('local persistence and export stay scoped to the account', () async {
     final storage = TestStorage();
     final cloud = TestMemoryCloud();

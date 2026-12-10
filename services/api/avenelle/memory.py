@@ -22,7 +22,9 @@ from avenelle.memory_store import (
 
 router = APIRouter(prefix="/v1/memory", tags=["memory"])
 Digest = Annotated[bytes, Depends(session_digest)]
-Content = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+Content = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)
+]
 Revision = Annotated[int, Field(strict=True, ge=0, le=2**53 - 1)]
 
 
@@ -110,7 +112,10 @@ class Page(BaseModel):
 
 
 def serialize(record):
-    return {key: val.isoformat() if key.endswith("_at") else val for key, val in record.items()}
+    return {
+        key: val.isoformat() if key.endswith("_at") else val
+        for key, val in record.items()
+    }
 
 
 def owner(request, digest):
@@ -131,7 +136,11 @@ def vault(request):
 
 
 def owned_record(connection, account, ident):
-    row = connection.execute(records(connection, account).where(memories.c.id == ident)).mappings().one_or_none()
+    row = (
+        connection.execute(records(connection, account).where(memories.c.id == ident))
+        .mappings()
+        .one_or_none()
+    )
     if row is None:
         raise HTTPException(404, "Memory not found")
     return row
@@ -156,14 +165,21 @@ def set_preferences(values: Preferences, request: Request, digest: Digest):
     with request.app.state.engine.begin() as connection:
         config = settings(connection, account, lock=True)
         changes = values.model_dump()
-        connection.execute(update(memory_settings).where(memory_settings.c.owner == account).values(**changes))
+        connection.execute(
+            update(memory_settings)
+            .where(memory_settings.c.owner == account)
+            .values(**changes)
+        )
         return preferences_view(config | changes)
 
 
 @router.get("", response_model=list[MemoryView])
 def browse(
-    request: Request, digest: Digest, q: Annotated[str, Query(max_length=100)] = "",
-    category: Category | None = None, state: Literal["approved", "proposed"] = "approved",
+    request: Request,
+    digest: Digest,
+    q: Annotated[str, Query(max_length=100)] = "",
+    category: Category | None = None,
+    state: Literal["approved", "proposed"] = "approved",
 ):
     account = owner(request, digest)
     with request.app.state.engine.begin() as connection:
@@ -173,7 +189,9 @@ def browse(
         purge_expired(connection, account, config, now)
         result = []
         for row in active_records(connection, account, now):
-            if row["state"] == state and (category is None or row["category"] == category):
+            if row["state"] == state and (
+                category is None or row["category"] == category
+            ):
                 item = view(cipher, account, row)
                 if q.casefold() in item["content"].casefold():
                     result.append(serialize(item))
@@ -197,7 +215,19 @@ def change(request, account, ident, revision, values, *, proposal=False):
         cipher = require_active(request, config)
         now = connection.scalar(select(func.now()))
         purge_expired(connection, account, config, now)
-        return serialize(save(connection, account, config, cipher, ident, revision, values, now, proposal=proposal))
+        return serialize(
+            save(
+                connection,
+                account,
+                config,
+                cipher,
+                ident,
+                revision,
+                values,
+                now,
+                proposal=proposal,
+            )
+        )
 
 
 @router.post("", status_code=201, response_model=MemoryView)
@@ -233,12 +263,26 @@ def review(memory_id: UUID, values: Review, request: Request, digest: Digest):
         if row["state"] != "proposed" or row["revision"] != values.revision:
             raise HTTPException(409, "Memory revision conflict")
         if values.approve:
-            edited = values.value or MemoryInput(content=cipher.open(account, row), category=row["category"])
-            return serialize(save(
-                connection, account, config, cipher, memory_id, values.revision, edited, now, approve=True,
-            ))
+            edited = values.value or MemoryInput(
+                content=cipher.open(account, row), category=row["category"]
+            )
+            return serialize(
+                save(
+                    connection,
+                    account,
+                    config,
+                    cipher,
+                    memory_id,
+                    values.revision,
+                    edited,
+                    now,
+                    approve=True,
+                )
+            )
         tombstone(connection, account, memory_id, config, now, "rejected")
-        return serialize(view(cipher, account, owned_record(connection, account, memory_id)))
+        return serialize(
+            view(cipher, account, owned_record(connection, account, memory_id))
+        )
 
 
 def remove(connection, account, config, ident, revision, now):
@@ -249,11 +293,23 @@ def remove(connection, account, config, ident, revision, now):
 
 
 @router.delete("/{memory_id}", status_code=204)
-def delete_one(memory_id: UUID, revision: Annotated[int, Query(ge=1, le=2**53 - 1)], request: Request, digest: Digest):
+def delete_one(
+    memory_id: UUID,
+    revision: Annotated[int, Query(ge=1, le=2**53 - 1)],
+    request: Request,
+    digest: Digest,
+):
     account = owner(request, digest)
     with request.app.state.engine.begin() as connection:
         config = settings(connection, account, lock=True)
-        remove(connection, account, config, memory_id, revision, connection.scalar(select(func.now())))
+        remove(
+            connection,
+            account,
+            config,
+            memory_id,
+            revision,
+            connection.scalar(select(func.now())),
+        )
     return Response(status_code=204)
 
 
@@ -263,9 +319,15 @@ def clear(request: Request, digest: Digest):
     with request.app.state.engine.begin() as connection:
         config = settings(connection, account, lock=True)
         connection.execute(delete(memories).where(memories.c.owner == account))
-        connection.execute(delete(memory_operations).where(memory_operations.c.owner == account))
+        connection.execute(
+            delete(memory_operations).where(memory_operations.c.owner == account)
+        )
         changes = {"epoch": uuid4(), "cursor": 0}
-        connection.execute(update(memory_settings).where(memory_settings.c.owner == account).values(**changes))
+        connection.execute(
+            update(memory_settings)
+            .where(memory_settings.c.owner == account)
+            .values(**changes)
+        )
         return preferences_view(config | changes)
 
 
@@ -273,21 +335,31 @@ def clear(request: Request, digest: Digest):
 def get_conversation_preference(conversation: UUID, request: Request, digest: Digest):
     account = owner(request, digest)
     with request.app.state.engine.connect() as connection:
-        value = connection.scalar(select(conversations.c.memory_enabled).where(
-            conversations.c.id == conversation, conversations.c.account_id == account,
-        ))
+        value = connection.scalar(
+            select(conversations.c.memory_enabled).where(
+                conversations.c.id == conversation,
+                conversations.c.account_id == account,
+            )
+        )
         if value is None:
             raise HTTPException(404, "Conversation not found")
     return {"enabled": value}
 
 
 @router.put("/conversations/{conversation}", response_model=ConversationPreference)
-def conversation_preference(conversation: UUID, values: ConversationPreference, request: Request, digest: Digest):
+def conversation_preference(
+    conversation: UUID, values: ConversationPreference, request: Request, digest: Digest
+):
     account = owner(request, digest)
     with request.app.state.engine.begin() as connection:
-        result = connection.execute(update(conversations).where(
-            conversations.c.id == conversation, conversations.c.account_id == account,
-        ).values(memory_enabled=values.enabled))
+        result = connection.execute(
+            update(conversations)
+            .where(
+                conversations.c.id == conversation,
+                conversations.c.account_id == account,
+            )
+            .values(memory_enabled=values.enabled)
+        )
         if not result.rowcount:
             raise HTTPException(404, "Conversation not found")
     return values
@@ -307,7 +379,8 @@ def sync(values: SyncInput, request: Request, digest: Digest):
         operation = values.operation
         if operation is not None:
             statement = select(memory_operations.c.digest).where(
-                memory_operations.c.owner == account, memory_operations.c.id == operation.id,
+                memory_operations.c.owner == account,
+                memory_operations.c.id == operation.id,
             )
             previous = connection.scalar(statement)
             fingerprint = cipher.fingerprint(operation.model_dump_json())
@@ -315,18 +388,51 @@ def sync(values: SyncInput, request: Request, digest: Digest):
                 if previous != fingerprint:
                     raise HTTPException(409, "Memory operation conflict")
             else:
-                count = connection.scalar(select(func.count()).select_from(memory_operations).where(
-                    memory_operations.c.owner == account,
-                ))
+                count = connection.scalar(
+                    select(func.count())
+                    .select_from(memory_operations)
+                    .where(
+                        memory_operations.c.owner == account,
+                    )
+                )
                 if count >= MAX_OPERATIONS:
                     raise HTTPException(429, "Memory operation limit reached")
                 if operation.value is None:
-                    remove(connection, account, config, operation.memory_id, operation.revision, now)
+                    remove(
+                        connection,
+                        account,
+                        config,
+                        operation.memory_id,
+                        operation.revision,
+                        now,
+                    )
                 else:
-                    save(connection, account, config, cipher, operation.memory_id, operation.revision,
-                         operation.value, now)
-                connection.execute(insert(memory_operations).values(owner=account, id=operation.id, digest=fingerprint))
-        page = connection.execute(records(connection, account).where(memories.c.revision > values.after)
-                                  .order_by(memories.c.revision).limit(100)).mappings().all()
-        return {"cursor": page[-1]["revision"] if page else config["cursor"],
-                "changes": [serialize(view(cipher, account, row)) for row in page]}
+                    save(
+                        connection,
+                        account,
+                        config,
+                        cipher,
+                        operation.memory_id,
+                        operation.revision,
+                        operation.value,
+                        now,
+                    )
+                connection.execute(
+                    insert(memory_operations).values(
+                        owner=account, id=operation.id, digest=fingerprint
+                    )
+                )
+        page = (
+            connection.execute(
+                records(connection, account)
+                .where(memories.c.revision > values.after)
+                .order_by(memories.c.revision)
+                .limit(100)
+            )
+            .mappings()
+            .all()
+        )
+        return {
+            "cursor": page[-1]["revision"] if page else config["cursor"],
+            "changes": [serialize(view(cipher, account, row)) for row in page],
+        }

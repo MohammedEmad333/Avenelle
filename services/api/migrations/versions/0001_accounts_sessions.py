@@ -20,7 +20,12 @@ def upgrade() -> None:
     op.create_table(
         "access_sessions",
         sa.Column("token_digest", sa.LargeBinary(32), primary_key=True),
-        sa.Column("account_id", sa.Uuid(), sa.ForeignKey("accounts.id", ondelete="CASCADE"), nullable=False),
+        sa.Column(
+            "account_id",
+            sa.Uuid(),
+            sa.ForeignKey("accounts.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
     )
     op.create_index("ix_access_sessions_account_id", "access_sessions", ["account_id"])
@@ -31,7 +36,9 @@ def upgrade() -> None:
         sa.Column("expires_at", sa.DateTime(timezone=True), primary_key=True),
         sa.Column("attempts", sa.Integer(), nullable=False),
     )
-    op.create_index("ix_auth_rate_limits_expires_at", "auth_rate_limits", ["expires_at"])
+    op.create_index(
+        "ix_auth_rate_limits_expires_at", "auth_rate_limits", ["expires_at"]
+    )
 
 
 def downgrade() -> None:
