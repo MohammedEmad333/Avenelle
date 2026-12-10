@@ -1,8 +1,9 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'dart:ui';
+
+import 'package:flutter/services.dart' show AssetBundle;
 
 import 'avatar_state.dart';
 
@@ -45,8 +46,9 @@ class VectorAvatarRenderer implements AvatarRenderer {
   @override
   Future<void> initialize(AssetBundle bundle) async {
     final data = await bundle.load(asset);
-    if (data.lengthInBytes > _maxBytes)
+    if (data.lengthInBytes > _maxBytes) {
       throw const FormatException('Palette size');
+    }
     final json = jsonDecode(
       utf8.decode(
         data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
@@ -213,7 +215,7 @@ class VectorAvatarRenderer implements AvatarRenderer {
     );
 
     if (activity == AvatarActivity.speaking && phase != 0) {
-      final opening = (math.sin(phase * math.pi * 8).abs() * .7 + pulse * .3);
+      final opening = (math.sin(phase * math.pi * 4).abs() * .7 + pulse * .3);
       canvas.drawOval(
         Rect.fromCenter(
           center: const Offset(61, 77),

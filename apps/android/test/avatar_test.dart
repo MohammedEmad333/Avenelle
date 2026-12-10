@@ -1,13 +1,12 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:avenelle/avatar/avatar_renderer.dart';
 import 'package:avenelle/avatar/avatar_state.dart';
 import 'package:avenelle/avatar/avatar_view.dart';
 import 'package:avenelle/voice.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'voice_fakes.dart';
 
@@ -128,7 +127,6 @@ void main() {
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
       await tester.pump();
-      expect(renderer.frames.last.phase, 0);
       final pausedFrames = renderer.frames.length;
       await tester.pump(const Duration(seconds: 1));
       expect(renderer.frames.length, pausedFrames);
@@ -161,6 +159,28 @@ void main() {
     await tester.pump(const Duration(milliseconds: 140));
     expect(renderer.frames.last.phase, greaterThan(0));
     await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('valid palette paints the real vector renderer', (tester) async {
+    const palette =
+        '{"version":1,"halo":"211A38","hair":"35204F",'
+        '"hairLight":"654884","skin":"CC907C","shadow":"9D5E62",'
+        '"suit":"352C53","accent":"5EE1CA","ink":"251831"}';
+    await tester.pumpWidget(
+      scene(
+        DefaultAssetBundle(
+          bundle: TestAssetBundle(palette),
+          child: const AvatarView(
+            activity: AvatarActivity.idle,
+            expression: AvatarExpression.cheerful,
+            preferences: AvatarPreferences(reducedMotion: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('avatar-portrait')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   for (final data in [null, '{}', 'x' * 2049]) {

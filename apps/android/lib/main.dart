@@ -420,6 +420,37 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                         ),
                     ],
                   ),
+                  if (_signedIn) ...[
+                    const SizedBox(height: 16),
+                    Text(tr('tone')),
+                    Wrap(
+                      spacing: 10,
+                      children: [
+                        for (final tone in ['balanced', 'warm', 'concise'])
+                          ChoiceChip(
+                            label: Text(tr(tone)),
+                            selected: _tone == tone,
+                            onSelected: (_) {
+                              setState(() => _tone = tone);
+                              updateSheet(() {});
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        unawaited(_signOut());
+                      },
+                      icon: const Icon(Icons.logout),
+                      label: Text(tr('signOut')),
+                    ),
+                    const SizedBox(height: 12),
+                    VoicePreferences(voice: _voice, arabic: _arabic),
+                    if (_api case final ProviderStatusApi providers)
+                      ProviderSettings(api: providers, arabic: _arabic),
+                  ],
                   const SizedBox(height: 16),
                   Text(tr('avatarTitle')),
                   Center(
@@ -460,37 +491,6 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                         updateSheet(() {});
                       },
                     ),
-                  if (_signedIn) ...[
-                    const SizedBox(height: 16),
-                    Text(tr('tone')),
-                    Wrap(
-                      spacing: 10,
-                      children: [
-                        for (final tone in ['balanced', 'warm', 'concise'])
-                          ChoiceChip(
-                            label: Text(tr(tone)),
-                            selected: _tone == tone,
-                            onSelected: (_) {
-                              setState(() => _tone = tone);
-                              updateSheet(() {});
-                            },
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        unawaited(_signOut());
-                      },
-                      icon: const Icon(Icons.logout),
-                      label: Text(tr('signOut')),
-                    ),
-                    const SizedBox(height: 12),
-                    VoicePreferences(voice: _voice, arabic: _arabic),
-                    if (_api case final ProviderStatusApi providers)
-                      ProviderSettings(api: providers, arabic: _arabic),
-                  ],
                 ],
               ),
             ),

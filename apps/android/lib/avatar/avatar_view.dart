@@ -1,7 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'avatar_renderer.dart';
 import 'avatar_state.dart';
@@ -112,7 +111,7 @@ class _AvatarViewState extends State<AvatarView>
     _allowMotion =
         _ready &&
         _resumed &&
-        TickerMode.of(context) &&
+        TickerMode.valuesOf(context).enabled &&
         (ModalRoute.isCurrentOf(context) ?? true) &&
         preferences.visible &&
         preferences.animate &&
@@ -123,9 +122,10 @@ class _AvatarViewState extends State<AvatarView>
     switch (widget.activity) {
       case AvatarActivity.idle:
         _scheduleBlink();
-      case AvatarActivity.listening ||
-          AvatarActivity.thinking ||
-          AvatarActivity.speaking:
+      case AvatarActivity.listening || AvatarActivity.thinking:
+        _animation.duration = const Duration(milliseconds: 460);
+        _animation.forward();
+      case AvatarActivity.speaking:
         _animation.repeat(period: const Duration(milliseconds: 900));
       default:
         break;
