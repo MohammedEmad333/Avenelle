@@ -183,11 +183,11 @@ This verifies the disabled-permission guard for the observed attempt. APP-04 rem
 
 ### Supplemental application launcher observation
 
-On Xiaomi 2201116SC / Android 13 (API 33), after the owner requested **Open browser** in Avenelle, Chrome was brought to the foreground and displayed its Google start page. The supplied screenshot shows Chrome as the foreground app at 1:07 AM on December 12, 2026.
+On Xiaomi 2201116SC / Android 13 (API 33), the owner requested **Open browser**, selected Chrome, and proceeded through the one-time approval flow. Chrome was brought to the foreground and displayed its Google start page. Owner-provided screenshots show Chrome in the foreground at 1:07 AM and again at 1:24 AM on December 12, 2026.
 
-- Foreground handoff to Chrome: observed.
-- Exact selected component and the corresponding Avenelle Action History `handoff` entry were not captured in the supplied screenshot.
-- Keep APP-01 Pending until the selected target and Action History outcome are also checked. This observation is not evidence that the browser completed any subsequent website operation.
+- Foreground handoff to Chrome after the approval flow: observed.
+- The latest screenshot still does not show the selected Android component or the corresponding Avenelle Action History `Approved · Completed` / `handoff` entry.
+- Keep APP-01 Pending until the exact selected target and Action History outcome are also checked. This observation is not evidence that the browser completed any subsequent website operation.
 
 ### Supplemental reminder cancellation observation
 
