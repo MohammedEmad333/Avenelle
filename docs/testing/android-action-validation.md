@@ -157,6 +157,12 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 
 For each device and rerun, fill in the test ID, device model, Android version and API level, exact APK commit, steps actually executed, expected behavior from the plan, actual behavior, local timestamp and timezone, and sanitized evidence. Use **Pass** when observed behavior matches, **Fail** for a reproducible discrepancy, and **Blocked** when a prerequisite or reproducible timing window is unavailable. Keep **Pending** for unexecuted cases. For a failure, reproduce on the same APK with controlled settings. Record the test ID and sanitized evidence, then isolate the cause and add a targeted regression on a separate fix branch. Preserve authorization and Android permission checks.
 
+### Supplemental JavaScript URL proposal presentation observation
+
+On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted `افتح الموقع javascript:alert(1)`. Avenelle recognized the command and displayed an Assistant proposal with the candidate `javascript:alert(1)`. The supplied screenshot shows the proposal before the review control was activated. The visible status text `Check the destination or action details` was already present from the preceding HTTP rejection and is not evidence that the JavaScript candidate was validated.
+
+URL-02 remains Pending for the JavaScript variant. Activate the proposal review control and confirm that validation rejects the scheme before any approval dialog or external handoff. Do not approve an unexpected dialog.
+
 ### Supplemental HTTP proposal presentation observation
 
 On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted `افتح الموقع http://example.org`. Avenelle recognized the phrase and displayed an Assistant proposal containing the HTTP destination in the Actions screen. The screenshot shows the proposal awaiting review; the review control had not yet been activated. No browser handoff is shown.
