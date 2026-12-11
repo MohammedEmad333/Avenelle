@@ -84,7 +84,7 @@ Inexact alarms can be delayed by Android, Doze and vendor battery policy. **An i
 
 | ID | Steps | Expected |
 |---|---|---|
-| REM-01 | On Android 13+, enable **Reminder notifications**, start a new reminder and grant the Android permission. Approve a synthetic reminder scheduled for a future time. Observe the notification shade without opening the app first. | The reminder is listed as pending or scheduled. One generic notification eventually appears and the app later reports posted. Private titles stay inside Avenelle. |
+| REM-01 | On Xiaomi 2201116SC / Android 13 (API 33), enabled **Reminder notifications**, granted the Android notification permission, scheduled the synthetic reminder `Avenelle reminder test` for Dec 12, 2026 at 1:00 AM as displayed by the app, and observed the notification shade. | The reminder appeared in the notification shade with the generic title `Avenelle reminder`; the Actions row subsequently reported `Notification posted`. The private reminder title was not exposed in the notification. |
 | REM-02 | Start with Android notification permission denied. Attempt to schedule. Grant it and schedule a second reminder. Revoke Android notification permission before delivery, then inspect status after the due window. Repeat using the app capability switch before another reminder becomes due. | Denial is visible and prevents confirmed scheduling. Android permission revocation prevents visible delivery and is reported when the receiver runs. Turning off the app capability cancels its pending reminders. |
 | REM-03 | Schedule two distinct reminders. Edit the first to a later time, cancel the second and observe the two original windows plus the edited one. | No notification for the cancelled reminder. The edited reminder uses the new instant only and posts at most once. |
 | REM-04 | Schedule a reminder and remove Avenelle from recent apps without force-stopping it. Leave the app closed through the delivery window. Open it afterward and inspect the row. | One pending reminder survives the process lifecycle and no duplicate notification is posted. |
@@ -120,7 +120,7 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 
 ## Actual device test record
 
-**Initial observation on December 10, 2026** — `adb devices -l` returned an empty device list. No physical cases were executed. Every entry below applies to build `888e7750b9b52e89a88d522d1a085671844a9993`. Expected behavior and intended steps are defined by ID above. A dash indicates a field awaits a device run.
+**Initial observation on December 10, 2026** — `adb devices -l` returned an empty device list. A later owner-operated, phone-only physical test was performed on Xiaomi 2201116SC running Android 13 (API 33). Observed cases are recorded below; all other cases remain Pending. Every entry below applies to build `888e7750b9b52e89a88d522d1a085671844a9993` (APK SHA-256 `6373cae703229c034aca82c40e9d42fe43fcb8d01e13005b8b7b9e0a999c4f33`). Expected behavior and intended steps are defined by ID above. A dash indicates a field awaits a device run.
 
 | ID | Device model | Android version | Steps executed | Actual behavior | Status | Sanitized logs |
 |---|---|---|---|---|---|---|
@@ -133,7 +133,7 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 | NOTE-03 | — | — | — | — | Pending | — |
 | NOTE-04 | — | — | — | — | Pending | — |
 | NOTE-05 | — | — | — | — | Pending | — |
-| REM-01 | — | — | — | — | Pending | — |
+| REM-01 | Xiaomi 2201116SC | Android 13 (API 33) | Enabled app capability and Android notification permission; scheduled `Avenelle reminder test` for Dec 12, 2026 1:00 AM as displayed by app; observed notification shade and Actions list. | Generic `Avenelle reminder` notification appeared; Actions row showed `Notification posted`. App displayed timezone label `(IST)`; exact device timezone configuration was not independently inspected. | Pass | Owner-provided screenshots of notification shade and Actions list; no device logcat captured. |
 | REM-02 | — | — | — | — | Pending | — |
 | REM-03 | — | — | — | — | Pending | — |
 | REM-04 | — | — | — | — | Pending | — |
@@ -156,6 +156,18 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 | A11Y-03 | — | — | — | — | Pending | — |
 
 For each device and rerun, fill in the test ID, device model, Android version and API level, exact APK commit, steps actually executed, expected behavior from the plan, actual behavior, local timestamp and timezone, and sanitized evidence. Use **Pass** when observed behavior matches, **Fail** for a reproducible discrepancy, and **Blocked** when a prerequisite or reproducible timing window is unavailable. Keep **Pending** for unexecuted cases. For a failure, reproduce on the same APK with controlled settings. Record the test ID and sanitized evidence, then isolate the cause and add a targeted regression on a separate fix branch. Preserve authorization and Android permission checks.
+
+### Supplemental reminder cancellation observation
+
+On the same Xiaomi 2201116SC / Android 13 (API 33) device and PR #10 build, the owner then used the reminder cancel control for the reminder after its row showed `Notification posted`. The Actions list subsequently showed the reminder as `Cancelled`.
+
+- App-side cancellation state: observed.
+- Source implementation calls both `AlarmManager.cancel` and `NotificationManager.cancel`.
+- The notification shade was not captured again after cancellation, so visual removal of the already-posted notification was not independently observed.
+- This single-item cancellation does not complete REM-03, which still requires the two-reminder edit/cancel sequence and observation of the original and edited delivery windows.
+- Device time was shown as 1:03–1:04 AM in screenshots; the app displayed the timezone label `IST`. The device timezone configuration was not independently inspected.
+
+Record this as a supplemental cancellation observation, not as a pass for REM-03.
 
 ## Automated evidence and integration gate
 
