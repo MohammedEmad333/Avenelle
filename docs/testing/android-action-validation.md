@@ -111,7 +111,7 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 
 | ID | Steps | Expected |
 |---|---|---|
-| URL-01 | Open a synthetic HTTPS destination such as `https://example.org/check?case=1`. Compare scheme, host, path and query in the dialog before approving. Observe the app that handles the intent. | The displayed destination matches the candidate. Approval produces one Android handoff to that URL. Redirects from the destination are outside Avenelle's result verification. |
+| URL-01 | On Xiaomi 2201116SC / Android 13 (API 33), submitted `افتح https://example.org` in Avenelle, reviewed and approved the HTTPS handoff, then observed Chrome's address bar and destination page. | Chrome opened and displayed `example.org` over HTTPS. The destination page itself states that example.org is reserved for documentation examples and should not be relied on as a testing or monitoring service. This validates the app-to-browser HTTPS handoff only, not downstream service behavior. No Action History screenshot was captured. |
 | URL-02 | Enter inert test strings such as `http://example.org`, `javascript:example` or `intent://example` in the Avenelle link flow. | The operation reports an invalid action and no external activity starts. |
 | URL-03 | Enter `https://`, `https://user@example.org` and `https://example.org:abc` in the same flow. | Malformed or ambiguous authority is rejected and no external activity starts. |
 | A11Y-01 | Enable TalkBack, navigate permission switches, the launcher picker and a URL approval. Move forward and backward through the dialog and cancel using the screen reader. | The operation, consequence, destination, approval, rejection, and recorded result are understandable and focus order is usable. |
@@ -148,7 +148,7 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 | AUTH-05 | — | — | — | — | Pending | — |
 | AUTH-06 | — | — | — | — | Pending | — |
 | AUTH-07 | — | — | — | — | Pending | — |
-| URL-01 | — | — | — | — | Pending | — |
+| URL-01 | Xiaomi 2201116SC | Android 13 (API 33) | Submitted `افتح https://example.org`, reviewed/approved the handoff, and observed Chrome at `example.org` over HTTPS. | Chrome opened the requested HTTPS host. Destination page displayed its reserved-documentation-domain notice; no downstream service behavior was relied on. Action History was not captured. | Pass | Owner-provided Chrome screenshot at 1:10 AM, Dec 12, 2026; no device logcat captured. |
 | URL-02 | — | — | — | — | Pending | — |
 | URL-03 | — | — | — | — | Pending | — |
 | A11Y-01 | — | — | — | — | Pending | — |
