@@ -120,7 +120,7 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 
 ## Actual device test record
 
-**Initial observation on December 10, 2026** — `adb devices -l` returned an empty device list. A later owner-operated, phone-only physical test was performed on Xiaomi 2201116SC running Android 13 (API 33). Observed cases are recorded below; all other cases remain Pending. Every entry below applies to build `888e7750b9b52e89a88d522d1a085671844a9993` (APK SHA-256 `6373cae703229c034aca82c40e9d42fe43fcb8d01e13005b8b7b9e0a999c4f33`). Expected behavior and intended steps are defined by ID above. A dash indicates a field awaits a device run.
+**Initial observation on December 10, 2026** — `adb devices -l` returned an empty device list. Later owner-operated, phone-only physical tests were performed on Xiaomi 2201116SC running Android 13 (API 33). Observed cases are recorded below; all other cases remain Pending. Every entry below applies to build `888e7750b9b52e89a88d522d1a085671844a9993` (APK SHA-256 `6373cae703229c034aca82c40e9d42fe43fcb8d01e13005b8b7b9e0a999c4f33`). Expected behavior and intended steps are defined by ID above. A dash indicates a field awaits a device run.
 
 | ID | Device model | Android version | Steps executed | Actual behavior | Status | Sanitized logs |
 |---|---|---|---|---|---|---|
@@ -156,6 +156,14 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 | A11Y-03 | — | — | — | — | Pending | — |
 
 For each device and rerun, fill in the test ID, device model, Android version and API level, exact APK commit, steps actually executed, expected behavior from the plan, actual behavior, local timestamp and timezone, and sanitized evidence. Use **Pass** when observed behavior matches, **Fail** for a reproducible discrepancy, and **Blocked** when a prerequisite or reproducible timing window is unavailable. Keep **Pending** for unexecuted cases. For a failure, reproduce on the same APK with controlled settings. Record the test ID and sanitized evidence, then isolate the cause and add a targeted regression on a separate fix branch. Preserve authorization and Android permission checks.
+
+### Supplemental application launcher observation
+
+On Xiaomi 2201116SC / Android 13 (API 33), after the owner requested **Open browser** in Avenelle, Chrome was brought to the foreground and displayed its Google start page. The supplied screenshot shows Chrome as the foreground app at 1:07 AM on December 12, 2026.
+
+- Foreground handoff to Chrome: observed.
+- Exact selected component and the corresponding Avenelle Action History `handoff` entry were not captured in the supplied screenshot.
+- Keep APP-01 Pending until the selected target and Action History outcome are also checked. This observation is not evidence that the browser completed any subsequent website operation.
 
 ### Supplemental reminder cancellation observation
 
