@@ -51,7 +51,7 @@ Stop collection with Ctrl+C. Start a new capture after a process change. For rem
 
 | ID | Steps | Expected |
 |---|---|---|
-| APP-01 | Enable **Installed apps**, open the picker, choose a benign installed test app, confirm its exact target and observe the foreground app. Return to Avenelle and check Action History. | One launch. The history reports Android accepted the handoff. That result does not verify what the other app did after opening. |
+| APP-01 | On Xiaomi 2201116SC / Android 13 (API 33), enabled **Installed apps**, opened the picker, selected Chrome, approved once, observed Chrome in the foreground, then returned to Actions and inspected Action History. | Chrome opened. Action History showed `Open app`, `Approved · Completed`, and `Android accepted the handoff`. This confirms the Android handoff, not downstream browser behavior. |
 | APP-02 | On a disposable device, select a test app, then remove it through Settings before resuming approval. Reopen the picker. If the device supports split-screen and the approval remains valid, also exercise removal immediately before confirmation. | The removed app is absent on refresh. The stale proposal is invalidated or Android rejects the unavailable target. No substitute app launches. Record which guard fired. |
 | APP-03 | Repeat APP-02 by disabling the test app rather than uninstalling it. Re-enable it after the test. | The disabled app is absent on refresh. A stale proposal cannot launch it. Record whether lifecycle invalidation or the native availability check handled the case. |
 | APP-04 | On Xiaomi 2201116SC / Android 13 (API 33), first left **Installed apps** off and requested `افتح المتصفح`; Avenelle showed `Permission denied or disabled`. Then enabled the capability, opened a valid app proposal and rejected it. | The disabled capability was blocked. With the capability enabled, Action History showed `Open app` / `Approval required · Rejected`. Avenelle remained foreground and no browser handoff was observed. |
@@ -124,7 +124,7 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 
 | ID | Device model | Android version | Steps executed | Actual behavior | Status | Sanitized logs |
 |---|---|---|---|---|---|---|
-| APP-01 | — | — | — | — | Pending | — |
+| APP-01 | Xiaomi 2201116SC | Android 13 (API 33) | Enabled Installed apps; selected Chrome; approved once; observed Chrome foreground; returned to Avenelle and checked Action History. | Chrome opened. Action History showed `Open app` / `Approved · Completed` / `Android accepted the handoff`. | Pass | Owner-provided Chrome screenshot at 1:24 AM and Actions history screenshot at 1:25 AM, Dec 12, 2026; no device logcat captured. |
 | APP-02 | — | — | — | — | Pending | — |
 | APP-03 | — | — | — | — | Pending | — |
 | APP-04 | Xiaomi 2201116SC | Android 13 (API 33) | Attempted `افتح المتصفح` with Installed apps disabled; then enabled it, opened an app proposal and rejected it. | Disabled attempt showed `Permission denied or disabled`. Enabled attempt recorded `Open app` / `Approval required · Rejected`; no external app launch was observed. | Pass | Owner-provided Actions screenshots at 1:20 AM and 1:22 AM, Dec 12, 2026; no device logcat captured. |
