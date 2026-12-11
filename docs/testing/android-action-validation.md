@@ -175,6 +175,12 @@ On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted the chat messages
 
 This initial observation was not counted as a validator test because these phrases did not match the deterministic `ActionDraft.fromChat` command prefixes. The later recognized-prefix tests are recorded in URL-02 above and both were rejected before any approval dialog or browser handoff.
 
+### Supplemental disabled-app-permission observation
+
+On Xiaomi 2201116SC / Android 13 (API 33), the owner turned **Installed apps** off, requested `افتح المتصفح` from chat, and opened the Actions screen. The screenshot shows the Installed apps switch off and the status `Permission denied or disabled`. Avenelle remained in its Actions screen; no external browser handoff is visible.
+
+This verifies the disabled-permission guard for the observed attempt. APP-04 remains Pending as a complete test because its second phase (enable the capability, open a valid proposal, explicitly reject it, and verify no app launch) has not yet been performed. APP-01 also remains Pending for a captured selected component and Action History handoff result.
+
 ### Supplemental application launcher observation
 
 On Xiaomi 2201116SC / Android 13 (API 33), after the owner requested **Open browser** in Avenelle, Chrome was brought to the foreground and displayed its Google start page. The supplied screenshot shows Chrome as the foreground app at 1:07 AM on December 12, 2026.
