@@ -157,6 +157,15 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 
 For each device and rerun, fill in the test ID, device model, Android version and API level, exact APK commit, steps actually executed, expected behavior from the plan, actual behavior, local timestamp and timezone, and sanitized evidence. Use **Pass** when observed behavior matches, **Fail** for a reproducible discrepancy, and **Blocked** when a prerequisite or reproducible timing window is unavailable. Keep **Pending** for unexecuted cases. For a failure, reproduce on the same APK with controlled settings. Record the test ID and sanitized evidence, then isolate the cause and add a targeted regression on a separate fix branch. Preserve authorization and Android permission checks.
 
+### Supplemental Arabic RTL Actions-screen observation
+
+On Xiaomi 2201116SC / Android 13 (API 33), the owner switched Avenelle to Arabic and supplied an Actions-screen screenshot. The screen displayed Arabic headings, permission names and descriptions, right-aligned content, RTL control placement, Arabic action buttons, and an Arabic note title. A reminder row and the Action History section were also visible. The layout remained readable at the screenshot's default text size.
+
+- Arabic Actions-screen layout and RTL direction: observed.
+- Arabic note content in the Actions list: observed.
+- Reminder date/time and status in the RTL layout: observed.
+- A URL approval dialog with an LTR URL, enlarged text, and TalkBack navigation were not shown. A11Y-02 remains Pending as a complete case until those remaining checks are exercised.
+
 ### Supplemental JavaScript URL proposal presentation observation
 
 On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted `افتح الموقع javascript:alert(1)`. Avenelle recognized the command and displayed an Assistant proposal with the candidate `javascript:alert(1)`. The supplied screenshot shows the proposal before the review control was activated. The visible status text `Check the destination or action details` was already present from the preceding HTTP rejection and is not evidence that the JavaScript candidate was validated.
