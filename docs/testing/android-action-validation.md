@@ -112,7 +112,7 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 | ID | Steps | Expected |
 |---|---|---|
 | URL-01 | On Xiaomi 2201116SC / Android 13 (API 33), submitted `افتح https://example.org` in Avenelle, reviewed and approved the HTTPS handoff, then observed Chrome's address bar and destination page. | Chrome opened and displayed `example.org` over HTTPS. The destination page itself states that example.org is reserved for documentation examples and should not be relied on as a testing or monitoring service. This validates the app-to-browser HTTPS handoff only, not downstream service behavior. No Action History screenshot was captured. |
-| URL-02 | On Xiaomi 2201116SC / Android 13 (API 33), submitted `افتح الموقع http://example.org`, opened the Assistant proposal review, and observed the Actions screen after validation. | Avenelle displayed `Check the destination or action details`; no approval dialog appeared and Chrome did not open. This confirms the HTTP destination was rejected by the action validation path before handoff. The separate `javascript:` candidate remains to be exercised. |
+| URL-02 | On Xiaomi 2201116SC / Android 13 (API 33), submitted `افتح الموقع http://example.org` and `افتح الموقع javascript:alert(1)`, then activated Assistant proposal review for both. | Both destinations displayed `Check the destination or action details`; no approval dialog appeared and Chrome did not open. Both schemes were rejected before Android handoff. |
 | URL-03 | Enter `https://`, `https://user@example.org` and `https://example.org:abc` in the same flow. | Malformed or ambiguous authority is rejected and no external activity starts. |
 | A11Y-01 | Enable TalkBack, navigate permission switches, the launcher picker and a URL approval. Move forward and backward through the dialog and cancel using the screen reader. | The operation, consequence, destination, approval, rejection, and recorded result are understandable and focus order is usable. |
 | A11Y-02 | Set Avenelle to Arabic, use an Arabic note and reminder, and review a package or HTTPS destination at normal and large text sizes. | Navigation and dialog layout are RTL. Exact LTR identifiers and URLs remain readable. Key text and controls are visible or reachable by scrolling. |
@@ -149,7 +149,7 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 | AUTH-06 | — | — | — | — | Pending | — |
 | AUTH-07 | — | — | — | — | Pending | — |
 | URL-01 | Xiaomi 2201116SC | Android 13 (API 33) | Submitted `افتح https://example.org`, reviewed/approved the handoff, and observed Chrome at `example.org` over HTTPS. | Chrome opened the requested HTTPS host. Destination page displayed its reserved-documentation-domain notice; no downstream service behavior was relied on. Action History was not captured. | Pass | Owner-provided Chrome screenshot at 1:10 AM, Dec 12, 2026; no device logcat captured. |
-| URL-02 | Xiaomi 2201116SC | Android 13 (API 33) | Submitted `افتح الموقع http://example.org` and activated Assistant proposal review. | App displayed `Check the destination or action details`; no approval dialog or external browser handoff occurred. The `javascript:` variant is still Pending. | Pass (HTTP case) | Owner-provided Actions screenshot at 1:16 AM, Dec 12, 2026; no device logcat captured. |
+| URL-02 | Xiaomi 2201116SC | Android 13 (API 33) | Submitted both recognized commands: `افتح الموقع http://example.org` and `افتح الموقع javascript:alert(1)`; activated Assistant proposal review for each. | Both candidates displayed `Check the destination or action details`; no approval dialog and no external browser handoff occurred. | Pass | Owner-provided Actions screenshots at 1:16 AM and 1:18 AM, Dec 12, 2026; no device logcat captured. |
 | URL-03 | — | — | — | — | Pending | — |
 | A11Y-01 | — | — | — | — | Pending | — |
 | A11Y-02 | — | — | — | — | Pending | — |
@@ -161,19 +161,19 @@ For each device and rerun, fill in the test ID, device model, Android version an
 
 On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted `افتح الموقع javascript:alert(1)`. Avenelle recognized the command and displayed an Assistant proposal with the candidate `javascript:alert(1)`. The supplied screenshot shows the proposal before the review control was activated. The visible status text `Check the destination or action details` was already present from the preceding HTTP rejection and is not evidence that the JavaScript candidate was validated.
 
-URL-02 remains Pending for the JavaScript variant. Activate the proposal review control and confirm that validation rejects the scheme before any approval dialog or external handoff. Do not approve an unexpected dialog.
+The subsequent proposal review produced the rejection recorded in URL-02; no approval dialog or external handoff followed.
 
 ### Supplemental HTTP proposal presentation observation
 
 On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted `افتح الموقع http://example.org`. Avenelle recognized the phrase and displayed an Assistant proposal containing the HTTP destination in the Actions screen. The screenshot shows the proposal awaiting review; the review control had not yet been activated. No browser handoff is shown.
 
-This is only evidence that the command planner recognized and presented the candidate. URL validation has not yet been observed, so URL-02 remains Pending. Continue by activating the Assistant proposal review control. The expected behavior is rejection as an invalid action before any approval dialog or external handoff. Do not approve an unexpected dialog.
+This was the proposal-presentation stage only. The subsequent review produced the rejection recorded in URL-02; no approval dialog or external handoff followed.
 
 ### Supplemental unsupported URL-command observation
 
 On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted the chat messages `افتح http://example.org` and `افتح javascript:alert(1)`. The app returned its ordinary mock-provider chat response for both messages and did not open an external application.
 
-This does **not** pass URL-02: these phrases did not match the current deterministic `ActionDraft.fromChat` command prefixes, so the Action Engine's URL validator was not invoked. URL-02 remains Pending. To exercise the actual action validation path with the current UI, use the recognized prefix `افتح الموقع ` followed by the candidate, for example `افتح الموقع http://example.org` and `افتح الموقع javascript:alert(1)`. The expected result is an `Invalid action` status with no browser handoff. Do not approve any unexpected confirmation dialog.
+This initial observation was not counted as a validator test because these phrases did not match the deterministic `ActionDraft.fromChat` command prefixes. The later recognized-prefix tests are recorded in URL-02 above and both were rejected before any approval dialog or browser handoff.
 
 ### Supplemental application launcher observation
 
