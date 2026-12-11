@@ -166,6 +166,10 @@ On Xiaomi 2201116SC / Android 13 (API 33), the owner switched Avenelle to Arabic
 - Reminder date/time and status in the RTL layout: observed.
 - A URL approval dialog with an LTR URL, enlarged text, and TalkBack navigation were not shown. A11Y-02 remains Pending as a complete case until those remaining checks are exercised.
 
+### Accessibility test deferral
+
+On December 12, 2026, the owner explicitly deferred the TalkBack device test. No TalkBack navigation, announcement, focus-order, or approval-dialog accessibility result has been observed. A11Y-01 and A11Y-03 remain Pending. This is a scheduling deferral, not a pass or fail.
+
 ### Supplemental JavaScript URL proposal presentation observation
 
 On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted `افتح الموقع javascript:alert(1)`. Avenelle recognized the command and displayed an Assistant proposal with the candidate `javascript:alert(1)`. The supplied screenshot shows the proposal before the review control was activated. The visible status text `Check the destination or action details` was already present from the preceding HTTP rejection and is not evidence that the JavaScript candidate was validated.
