@@ -157,6 +157,12 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 
 For each device and rerun, fill in the test ID, device model, Android version and API level, exact APK commit, steps actually executed, expected behavior from the plan, actual behavior, local timestamp and timezone, and sanitized evidence. Use **Pass** when observed behavior matches, **Fail** for a reproducible discrepancy, and **Blocked** when a prerequisite or reproducible timing window is unavailable. Keep **Pending** for unexecuted cases. For a failure, reproduce on the same APK with controlled settings. Record the test ID and sanitized evidence, then isolate the cause and add a targeted regression on a separate fix branch. Preserve authorization and Android permission checks.
 
+### Supplemental unsupported URL-command observation
+
+On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted the chat messages `افتح http://example.org` and `افتح javascript:alert(1)`. The app returned its ordinary mock-provider chat response for both messages and did not open an external application.
+
+This does **not** pass URL-02: these phrases did not match the current deterministic `ActionDraft.fromChat` command prefixes, so the Action Engine's URL validator was not invoked. URL-02 remains Pending. To exercise the actual action validation path with the current UI, use the recognized prefix `افتح الموقع ` followed by the candidate, for example `افتح الموقع http://example.org` and `افتح الموقع javascript:alert(1)`. The expected result is an `Invalid action` status with no browser handoff. Do not approve any unexpected confirmation dialog.
+
 ### Supplemental application launcher observation
 
 On Xiaomi 2201116SC / Android 13 (API 33), after the owner requested **Open browser** in Avenelle, Chrome was brought to the foreground and displayed its Google start page. The supplied screenshot shows Chrome as the foreground app at 1:07 AM on December 12, 2026.
