@@ -157,6 +157,12 @@ The stock APK does not expose a grant injection interface. For direct replay, pa
 
 For each device and rerun, fill in the test ID, device model, Android version and API level, exact APK commit, steps actually executed, expected behavior from the plan, actual behavior, local timestamp and timezone, and sanitized evidence. Use **Pass** when observed behavior matches, **Fail** for a reproducible discrepancy, and **Blocked** when a prerequisite or reproducible timing window is unavailable. Keep **Pending** for unexecuted cases. For a failure, reproduce on the same APK with controlled settings. Record the test ID and sanitized evidence, then isolate the cause and add a targeted regression on a separate fix branch. Preserve authorization and Android permission checks.
 
+### Supplemental HTTP proposal presentation observation
+
+On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted `افتح الموقع http://example.org`. Avenelle recognized the phrase and displayed an Assistant proposal containing the HTTP destination in the Actions screen. The screenshot shows the proposal awaiting review; the review control had not yet been activated. No browser handoff is shown.
+
+This is only evidence that the command planner recognized and presented the candidate. URL validation has not yet been observed, so URL-02 remains Pending. Continue by activating the Assistant proposal review control. The expected behavior is rejection as an invalid action before any approval dialog or external handoff. Do not approve an unexpected dialog.
+
 ### Supplemental unsupported URL-command observation
 
 On Xiaomi 2201116SC / Android 13 (API 33), the owner submitted the chat messages `افتح http://example.org` and `افتح javascript:alert(1)`. The app returned its ordinary mock-provider chat response for both messages and did not open an external application.
