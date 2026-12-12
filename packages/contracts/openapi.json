@@ -1,1129 +1,17 @@
 {
-  "components": {
-    "schemas": {
-      "AccessToken": {
-        "properties": {
-          "access_token": {
-            "title": "Access Token",
-            "type": "string"
-          },
-          "account_id": {
-            "format": "uuid",
-            "title": "Account Id",
-            "type": "string"
-          },
-          "expires_in": {
-            "title": "Expires In",
-            "type": "integer"
-          },
-          "token_type": {
-            "const": "bearer",
-            "default": "bearer",
-            "title": "Token Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "account_id",
-          "access_token",
-          "expires_in"
-        ],
-        "title": "AccessToken",
-        "type": "object"
-      },
-      "Account": {
-        "properties": {
-          "email": {
-            "format": "email",
-            "title": "Email",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "email"
-        ],
-        "title": "Account",
-        "type": "object"
-      },
-      "Capability": {
-        "properties": {
-          "max_context_chars": {
-            "title": "Max Context Chars",
-            "type": "integer"
-          },
-          "max_output_chars": {
-            "title": "Max Output Chars",
-            "type": "integer"
-          },
-          "maximum_cost_micros": {
-            "title": "Maximum Cost Micros",
-            "type": "integer"
-          },
-          "model": {
-            "title": "Model",
-            "type": "string"
-          },
-          "streaming_text": {
-            "default": true,
-            "title": "Streaming Text",
-            "type": "boolean"
-          },
-          "target": {
-            "$ref": "#/components/schemas/Target"
-          }
-        },
-        "required": [
-          "model",
-          "target",
-          "max_context_chars",
-          "max_output_chars",
-          "maximum_cost_micros"
-        ],
-        "title": "Capability",
-        "type": "object"
-      },
-      "Category": {
-        "enum": [
-          "communication",
-          "interest",
-          "project",
-          "learning",
-          "fact",
-          "task"
-        ],
-        "title": "Category",
-        "type": "string"
-      },
-      "Conversation": {
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "updated_at": {
-            "format": "date-time",
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "title",
-          "updated_at"
-        ],
-        "title": "Conversation",
-        "type": "object"
-      },
-      "ConversationInput": {
-        "additionalProperties": false,
-        "properties": {
-          "title": {
-            "maxLength": 120,
-            "minLength": 1,
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "title"
-        ],
-        "title": "ConversationInput",
-        "type": "object"
-      },
-      "ConversationPreference": {
-        "additionalProperties": false,
-        "properties": {
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enabled"
-        ],
-        "title": "ConversationPreference",
-        "type": "object"
-      },
-      "CredentialInput": {
-        "additionalProperties": false,
-        "properties": {
-          "key": {
-            "format": "password",
-            "maxLength": 512,
-            "minLength": 8,
-            "title": "Key",
-            "type": "string",
-            "writeOnly": true
-          }
-        },
-        "required": [
-          "key"
-        ],
-        "title": "CredentialInput",
-        "type": "object"
-      },
-      "Credentials": {
-        "additionalProperties": false,
-        "properties": {
-          "email": {
-            "format": "email",
-            "title": "Email",
-            "type": "string"
-          },
-          "password": {
-            "format": "password",
-            "maxLength": 128,
-            "minLength": 15,
-            "title": "Password",
-            "type": "string",
-            "writeOnly": true
-          }
-        },
-        "required": [
-          "email",
-          "password"
-        ],
-        "title": "Credentials",
-        "type": "object"
-      },
-      "Edit": {
-        "additionalProperties": false,
-        "properties": {
-          "category": {
-            "$ref": "#/components/schemas/Category"
-          },
-          "content": {
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Content",
-            "type": "string"
-          },
-          "retention_days": {
-            "default": 90,
-            "maximum": 365.0,
-            "minimum": 1.0,
-            "title": "Retention Days",
-            "type": "integer"
-          },
-          "revision": {
-            "maximum": 9007199254740991.0,
-            "minimum": 1.0,
-            "title": "Revision",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "content",
-          "category",
-          "revision"
-        ],
-        "title": "Edit",
-        "type": "object"
-      },
-      "ErrorResponse": {
-        "properties": {
-          "detail": {
-            "title": "Detail",
-            "type": "string"
-          }
-        },
-        "required": [
-          "detail"
-        ],
-        "title": "ErrorResponse",
-        "type": "object"
-      },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "title": "Detail",
-            "type": "array"
-          }
-        },
-        "title": "HTTPValidationError",
-        "type": "object"
-      },
-      "MemoryInput": {
-        "additionalProperties": false,
-        "properties": {
-          "category": {
-            "$ref": "#/components/schemas/Category"
-          },
-          "content": {
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Content",
-            "type": "string"
-          },
-          "retention_days": {
-            "default": 90,
-            "maximum": 365.0,
-            "minimum": 1.0,
-            "title": "Retention Days",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "content",
-          "category"
-        ],
-        "title": "MemoryInput",
-        "type": "object"
-      },
-      "MemoryView": {
-        "properties": {
-          "category": {
-            "$ref": "#/components/schemas/Category"
-          },
-          "content": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Content"
-          },
-          "created_at": {
-            "title": "Created At",
-            "type": "string"
-          },
-          "expires_at": {
-            "title": "Expires At",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "revision": {
-            "title": "Revision",
-            "type": "integer"
-          },
-          "source": {
-            "enum": [
-              "user",
-              "mock_proposal"
-            ],
-            "title": "Source",
-            "type": "string"
-          },
-          "state": {
-            "enum": [
-              "approved",
-              "proposed",
-              "rejected",
-              "deleted"
-            ],
-            "title": "State",
-            "type": "string"
-          },
-          "updated_at": {
-            "title": "Updated At",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "content",
-          "category",
-          "state",
-          "source",
-          "created_at",
-          "updated_at",
-          "expires_at",
-          "revision"
-        ],
-        "title": "MemoryView",
-        "type": "object"
-      },
-      "Message": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "id": {
-            "title": "Id",
-            "type": "integer"
-          },
-          "role": {
-            "title": "Role",
-            "type": "string"
-          },
-          "text": {
-            "title": "Text",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "role",
-          "text",
-          "created_at"
-        ],
-        "title": "Message",
-        "type": "object"
-      },
-      "Operation": {
-        "additionalProperties": false,
-        "properties": {
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "memory_id": {
-            "format": "uuid",
-            "title": "Memory Id",
-            "type": "string"
-          },
-          "revision": {
-            "maximum": 9007199254740991.0,
-            "minimum": 0.0,
-            "title": "Revision",
-            "type": "integer"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MemoryInput"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "id",
-          "memory_id",
-          "revision"
-        ],
-        "title": "Operation",
-        "type": "object"
-      },
-      "Page": {
-        "properties": {
-          "changes": {
-            "items": {
-              "$ref": "#/components/schemas/MemoryView"
-            },
-            "title": "Changes",
-            "type": "array"
-          },
-          "cursor": {
-            "title": "Cursor",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "cursor",
-          "changes"
-        ],
-        "title": "Page",
-        "type": "object"
-      },
-      "Preferences": {
-        "additionalProperties": false,
-        "properties": {
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "sync_enabled": {
-            "title": "Sync Enabled",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enabled",
-          "sync_enabled"
-        ],
-        "title": "Preferences",
-        "type": "object"
-      },
-      "Proposal": {
-        "additionalProperties": false,
-        "properties": {
-          "cue": {
-            "enum": [
-              "concise",
-              "examples",
-              "brief_ar"
-            ],
-            "title": "Cue",
-            "type": "string"
-          }
-        },
-        "required": [
-          "cue"
-        ],
-        "title": "Proposal",
-        "type": "object"
-      },
-      "ProviderStatus": {
-        "properties": {
-          "credential_configured": {
-            "title": "Credential Configured",
-            "type": "boolean"
-          },
-          "daily_requests": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Daily Requests"
-          },
-          "eligibility": {
-            "enum": [
-              "mock",
-              "disabled"
-            ],
-            "title": "Eligibility",
-            "type": "string"
-          },
-          "id": {
-            "enum": [
-              "mock",
-              "gemini",
-              "openrouter"
-            ],
-            "title": "Id",
-            "type": "string"
-          },
-          "model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Model"
-          },
-          "target": {
-            "enum": [
-              "mock",
-              "cloud"
-            ],
-            "title": "Target",
-            "type": "string"
-          },
-          "text_streaming": {
-            "title": "Text Streaming",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "id",
-          "target",
-          "text_streaming",
-          "model",
-          "credential_configured",
-          "eligibility",
-          "daily_requests"
-        ],
-        "title": "ProviderStatus",
-        "type": "object"
-      },
-      "Review": {
-        "additionalProperties": false,
-        "properties": {
-          "approve": {
-            "title": "Approve",
-            "type": "boolean"
-          },
-          "revision": {
-            "maximum": 9007199254740991.0,
-            "minimum": 0.0,
-            "title": "Revision",
-            "type": "integer"
-          },
-          "value": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/MemoryInput"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "approve",
-          "revision"
-        ],
-        "title": "Review",
-        "type": "object"
-      },
-      "State": {
-        "additionalProperties": false,
-        "properties": {
-          "cursor": {
-            "title": "Cursor",
-            "type": "integer"
-          },
-          "enabled": {
-            "title": "Enabled",
-            "type": "boolean"
-          },
-          "epoch": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Epoch"
-          },
-          "sync_enabled": {
-            "title": "Sync Enabled",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "enabled",
-          "sync_enabled",
-          "epoch",
-          "cursor"
-        ],
-        "title": "State",
-        "type": "object"
-      },
-      "SyncInput": {
-        "additionalProperties": false,
-        "properties": {
-          "after": {
-            "default": 0,
-            "maximum": 9007199254740991.0,
-            "minimum": 0.0,
-            "title": "After",
-            "type": "integer"
-          },
-          "epoch": {
-            "format": "uuid",
-            "title": "Epoch",
-            "type": "string"
-          },
-          "operation": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Operation"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "epoch"
-        ],
-        "title": "SyncInput",
-        "type": "object"
-      },
-      "Target": {
-        "enum": [
-          "mock",
-          "cloud",
-          "device"
-        ],
-        "title": "Target",
-        "type": "string"
-      },
-      "Tone": {
-        "enum": [
-          "balanced",
-          "warm",
-          "concise"
-        ],
-        "title": "Tone",
-        "type": "string"
-      },
-      "TurnInput": {
-        "additionalProperties": false,
-        "properties": {
-          "allow_cloud": {
-            "default": false,
-            "title": "Allow Cloud",
-            "type": "boolean"
-          },
-          "allow_memory": {
-            "default": false,
-            "title": "Allow Memory",
-            "type": "boolean"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "message": {
-            "maxLength": 4000,
-            "minLength": 1,
-            "title": "Message",
-            "type": "string"
-          },
-          "model": {
-            "default": "avenelle-mock",
-            "maxLength": 80,
-            "title": "Model",
-            "type": "string"
-          },
-          "target": {
-            "$ref": "#/components/schemas/Target",
-            "default": "mock"
-          },
-          "tone": {
-            "$ref": "#/components/schemas/Tone",
-            "default": "balanced"
-          },
-          "voice_session": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Voice Session"
-          }
-        },
-        "required": [
-          "id",
-          "message"
-        ],
-        "title": "TurnInput",
-        "type": "object"
-      },
-      "Usage": {
-        "properties": {
-          "cost_micros": {
-            "title": "Cost Micros",
-            "type": "integer"
-          },
-          "input_chars": {
-            "title": "Input Chars",
-            "type": "integer"
-          },
-          "output_chars": {
-            "title": "Output Chars",
-            "type": "integer"
-          },
-          "requests": {
-            "title": "Requests",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "requests",
-          "input_chars",
-          "output_chars",
-          "cost_micros"
-        ],
-        "title": "Usage",
-        "type": "object"
-      },
-      "ValidationError": {
-        "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "title": "Location",
-            "type": "array"
-          },
-          "msg": {
-            "title": "Message",
-            "type": "string"
-          },
-          "type": {
-            "title": "Error Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError",
-        "type": "object"
-      },
-      "VoiceLease": {
-        "properties": {
-          "expires_at": {
-            "format": "date-time",
-            "title": "Expires At",
-            "type": "string"
-          },
-          "expires_in": {
-            "title": "Expires In",
-            "type": "integer"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "expires_at",
-          "expires_in"
-        ],
-        "title": "VoiceLease",
-        "type": "object"
-      },
-      "VoiceSessionInput": {
-        "additionalProperties": false,
-        "properties": {
-          "conversation_id": {
-            "format": "uuid",
-            "title": "Conversation Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "conversation_id"
-        ],
-        "title": "VoiceSessionInput",
-        "type": "object"
-      }
-    },
-    "securitySchemes": {
-      "HTTPBearer": {
-        "scheme": "bearer",
-        "type": "http"
-      }
-    }
-  },
+  "openapi": "3.1.0",
   "info": {
-    "description": "Independent backend for the Avenelle Android companion.",
     "title": "Avenelle API",
+    "description": "Independent backend for the Avenelle Android companion.",
     "version": "0.6.0"
   },
-  "openapi": "3.1.0",
   "paths": {
-    "/health/live": {
-      "get": {
-        "description": "Report that the API process is running.",
-        "operationId": "live_health_live_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Live Health Live Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "summary": "Live",
-        "tags": [
-          "health"
-        ]
-      }
-    },
-    "/health/ready": {
-      "get": {
-        "description": "Probe PostgreSQL and the authentication schema.",
-        "operationId": "ready_health_ready_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response Ready Health Ready Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": {
-                    "type": "string"
-                  },
-                  "title": "Response 503 Ready Health Ready Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Database or schema unavailable"
-          }
-        },
-        "summary": "Ready",
-        "tags": [
-          "health"
-        ]
-      }
-    },
-    "/v1/auth/login": {
-      "post": {
-        "operationId": "login_v1_auth_login_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Credentials"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccessToken"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid credentials"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request"
-          },
-          "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Too many attempts",
-            "headers": {
-              "Retry-After": {
-                "schema": {
-                  "type": "integer"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Database unavailable"
-          }
-        },
-        "summary": "Login",
-        "tags": [
-          "authentication"
-        ]
-      }
-    },
-    "/v1/auth/logout": {
-      "post": {
-        "operationId": "logout_v1_auth_logout_post",
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid or expired session",
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Database unavailable"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Logout",
-        "tags": [
-          "authentication"
-        ]
-      }
-    },
-    "/v1/auth/me": {
-      "get": {
-        "operationId": "me_v1_auth_me_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Account"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid or expired session",
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Database unavailable"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Me",
-        "tags": [
-          "authentication"
-        ]
-      }
-    },
     "/v1/auth/register": {
       "post": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "Register",
         "operationId": "register_v1_auth_register_post",
         "requestBody": {
           "content": {
@@ -1139,34 +27,37 @@
           "204": {
             "description": "Successful Response"
           },
-          "403": {
+          "500": {
+            "description": "Internal server error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Registration disabled"
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "422": {
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Invalid request"
+            }
           },
           "429": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
             "description": "Too many attempts",
             "headers": {
               "Retry-After": {
@@ -1174,87 +65,155 @@
                   "type": "integer"
                 }
               }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Registration disabled",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/login": {
+      "post": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "Login",
+        "operationId": "login_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Credentials"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessToken"
+                }
+              }
             }
           },
           "500": {
+            "description": "Internal server error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Internal server error"
+            }
           },
           "503": {
+            "description": "Database unavailable",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Database unavailable"
-          }
-        },
-        "summary": "Register",
-        "tags": [
-          "authentication"
-        ]
-      }
-    },
-    "/v1/chat/conversations": {
-      "get": {
-        "operationId": "list_conversations_v1_chat_conversations_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
             }
           },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "maximum": 10000,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
+          "422": {
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Conversation"
-                  },
-                  "title": "Response List Conversations V1 Chat Conversations Get",
-                  "type": "array"
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many attempts",
+            "headers": {
+              "Retry-After": {
+                "schema": {
+                  "type": "integer"
                 }
               }
             },
-            "description": "Successful Response"
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "401": {
+            "description": "Invalid credentials",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
+            }
+          }
+        }
+      }
+    },
+    "/v1/auth/me": {
+      "get": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "Me",
+        "operationId": "me_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Invalid or expired session",
             "headers": {
               "WWW-Authenticate": {
@@ -1262,90 +221,303 @@
                   "type": "string"
                 }
               }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
             }
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Conversation or generation not found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Database unavailable"
           }
         },
         "security": [
           {
             "HTTPBearer": []
           }
+        ]
+      }
+    },
+    "/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "authentication"
         ],
-        "summary": "List Conversations",
+        "summary": "Logout",
+        "operationId": "logout_v1_auth_logout_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired session",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/chat/models": {
+      "get": {
         "tags": [
           "chat"
+        ],
+        "summary": "Models",
+        "operationId": "models_v1_chat_models_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Capability"
+                  },
+                  "type": "array",
+                  "title": "Response Models V1 Chat Models Get"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired session",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Conversation or generation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
         ]
-      },
+      }
+    },
+    "/v1/chat/usage": {
+      "get": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Current Usage",
+        "operationId": "current_usage_v1_chat_usage_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired session",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Conversation or generation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/chat/conversations": {
       "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Create Conversation",
         "operationId": "create_conversation_v1_chat_conversations_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ConversationInput"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Conversation"
                 }
               }
-            },
-            "description": "Successful Response"
+            }
           },
-          "401": {
+          "500": {
+            "description": "Internal server error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Invalid or expired session",
             "headers": {
               "WWW-Authenticate": {
@@ -1353,104 +525,343 @@
                   "type": "string"
                 }
               }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
             }
           },
           "404": {
+            "description": "Conversation or generation not found",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Conversation or generation not found"
+            }
           },
           "422": {
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Invalid request"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Database unavailable"
+            }
           }
-        },
+        }
+      },
+      "get": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "List Conversations",
+        "operationId": "list_conversations_v1_chat_conversations_get",
         "security": [
           {
             "HTTPBearer": []
           }
         ],
-        "summary": "Create Conversation",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 10000,
+              "minimum": 0,
+              "default": 0,
+              "title": "Offset"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Conversation"
+                  },
+                  "title": "Response List Conversations V1 Chat Conversations Get"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired session",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Conversation or generation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/chat/conversations/{conversation}/messages": {
+      "get": {
         "tags": [
           "chat"
-        ]
+        ],
+        "summary": "History",
+        "operationId": "history_v1_chat_conversations__conversation__messages_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "conversation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 50,
+              "title": "Limit"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Message"
+                  },
+                  "title": "Response History V1 Chat Conversations  Conversation  Messages Get"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired session",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Conversation or generation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/chat/conversations/{conversation}/generations": {
       "post": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Generate",
         "operationId": "generate_v1_chat_conversations__conversation__generations_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
-            "in": "path",
             "name": "conversation",
+            "in": "path",
             "required": true,
             "schema": {
+              "type": "string",
               "format": "uuid",
-              "title": "Conversation",
-              "type": "string"
+              "title": "Conversation"
             }
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/TurnInput"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
+            "description": "SSE with started, delta and terminal done or error events.",
             "content": {
               "text/event-stream": {
                 "schema": {
                   "type": "string"
                 }
               }
-            },
-            "description": "SSE with started, delta and terminal done or error events."
+            }
           },
-          "401": {
+          "500": {
+            "description": "Internal server error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Invalid or expired session",
             "headers": {
               "WWW-Authenticate": {
@@ -1458,89 +869,71 @@
                   "type": "string"
                 }
               }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Conversation or generation not found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Invalid request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
             }
           },
           "403": {
+            "description": "Model or route is disallowed by policy",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Model or route is disallowed by policy"
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Conversation or generation not found"
+            }
           },
           "409": {
+            "description": "Duplicate ID or active generation",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Duplicate ID or active generation"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request"
+            }
           },
           "429": {
+            "description": "Daily generation limit reached",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Daily generation limit reached"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Database unavailable"
+            }
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Generate",
-        "tags": [
-          "chat"
-        ],
         "x-sse-events": {
+          "started": {
+            "id": "UUID",
+            "model": "model identifier"
+          },
           "delta": {
             "text": "plain text fragment"
           },
@@ -1555,36 +948,41 @@
               "timeout",
               "generation_failed"
             ]
-          },
-          "started": {
-            "id": "UUID",
-            "model": "model identifier"
           }
         }
       }
     },
     "/v1/chat/conversations/{conversation}/generations/{generation}": {
       "delete": {
+        "tags": [
+          "chat"
+        ],
+        "summary": "Cancel",
         "operationId": "cancel_v1_chat_conversations__conversation__generations__generation__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
-            "in": "path",
             "name": "conversation",
+            "in": "path",
             "required": true,
             "schema": {
+              "type": "string",
               "format": "uuid",
-              "title": "Conversation",
-              "type": "string"
+              "title": "Conversation"
             }
           },
           {
-            "in": "path",
             "name": "generation",
+            "in": "path",
             "required": true,
             "schema": {
+              "type": "string",
               "format": "uuid",
-              "title": "Generation",
-              "type": "string"
+              "title": "Generation"
             }
           }
         ],
@@ -1592,14 +990,27 @@
           "204": {
             "description": "Successful Response"
           },
-          "401": {
+          "500": {
+            "description": "Internal server error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
             "description": "Invalid or expired session",
             "headers": {
               "WWW-Authenticate": {
@@ -1607,400 +1018,348 @@
                   "type": "string"
                 }
               }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
             }
           },
           "404": {
+            "description": "Conversation or generation not found",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Conversation or generation not found"
+            }
           },
           "422": {
+            "description": "Invalid request",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
-            },
-            "description": "Invalid request"
-          },
-          "500": {
+            }
+          }
+        }
+      }
+    },
+    "/v1/providers": {
+      "get": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Status",
+        "operationId": "status_v1_providers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "items": {
+                    "$ref": "#/components/schemas/ProviderStatus"
+                  },
+                  "type": "array",
+                  "title": "Response Status V1 Providers Get"
                 }
               }
-            },
-            "description": "Internal server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Database unavailable"
+            }
           }
         },
         "security": [
           {
             "HTTPBearer": []
           }
-        ],
-        "summary": "Cancel",
-        "tags": [
-          "chat"
         ]
       }
     },
-    "/v1/chat/conversations/{conversation}/messages": {
-      "get": {
-        "operationId": "history_v1_chat_conversations__conversation__messages_get",
+    "/v1/providers/{provider}/credential": {
+      "put": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Replace",
+        "operationId": "replace_v1_providers__provider__credential_put",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
+            "name": "provider",
             "in": "path",
-            "name": "conversation",
             "required": true,
             "schema": {
-              "format": "uuid",
-              "title": "Conversation",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "before",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "minimum": 1,
-                  "type": "integer"
-                },
-                {
-                  "type": "null"
-                }
+              "enum": [
+                "gemini",
+                "openrouter"
               ],
-              "title": "Before"
+              "type": "string",
+              "title": "Provider"
             }
           }
         ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Message"
-                  },
-                  "title": "Response History V1 Chat Conversations  Conversation  Messages Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid or expired session",
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string"
-                }
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialInput"
               }
             }
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Conversation or generation not found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Database unavailable"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "History",
-        "tags": [
-          "chat"
-        ]
-      }
-    },
-    "/v1/chat/models": {
-      "get": {
-        "operationId": "models_v1_chat_models_get",
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Capability"
-                  },
-                  "title": "Response Models V1 Chat Models Get",
-                  "type": "array"
-                }
-              }
-            },
+          "204": {
             "description": "Successful Response"
           },
-          "401": {
+          "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid or expired session",
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Conversation or generation not found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Database unavailable"
           }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Models",
-        "tags": [
-          "chat"
-        ]
-      }
-    },
-    "/v1/chat/usage": {
-      "get": {
-        "operationId": "current_usage_v1_chat_usage_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Usage"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "401": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid or expired session",
-            "headers": {
-              "WWW-Authenticate": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
-          },
-          "404": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Conversation or generation not found"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Invalid request"
-          },
-          "500": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Internal server error"
-          },
-          "503": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Database unavailable"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Current Usage",
-        "tags": [
-          "chat"
-        ]
-      }
-    },
-    "/v1/memory": {
+        }
+      },
       "delete": {
-        "operationId": "clear_v1_memory_delete",
+        "tags": [
+          "providers"
+        ],
+        "summary": "Revoke",
+        "operationId": "revoke_v1_providers__provider__credential_delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "provider",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": [
+                "gemini",
+                "openrouter"
+              ],
+              "type": "string",
+              "title": "Provider"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/voice/sessions": {
+      "post": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Start",
+        "operationId": "start_v1_voice_sessions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceSessionInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceLease"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/voice/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "voice"
+        ],
+        "summary": "Stop",
+        "operationId": "stop_v1_voice_sessions__session_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/memory/settings": {
+      "get": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Get Preferences",
+        "operationId": "get_preferences_v1_memory_settings_get",
         "responses": {
           "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/State"
                 }
               }
-            },
-            "description": "Successful Response"
+            }
           }
         },
         "security": [
           {
             "HTTPBearer": []
           }
-        ],
-        "summary": "Clear",
-        "tags": [
-          "memory"
         ]
       },
+      "put": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Set Preferences",
+        "operationId": "set_preferences_v1_memory_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/State"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/memory": {
       "get": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Browse",
         "operationId": "browse_v1_memory_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
-            "in": "query",
             "name": "q",
+            "in": "query",
             "required": false,
             "schema": {
-              "default": "",
+              "type": "string",
               "maxLength": 100,
-              "title": "Q",
-              "type": "string"
+              "default": "",
+              "title": "Q"
             }
           },
           {
-            "in": "query",
             "name": "category",
+            "in": "query",
             "required": false,
             "schema": {
               "anyOf": [
@@ -2015,237 +1374,260 @@
             }
           },
           {
-            "in": "query",
             "name": "state",
+            "in": "query",
             "required": false,
             "schema": {
-              "default": "approved",
               "enum": [
                 "approved",
                 "proposed"
               ],
-              "title": "State",
-              "type": "string"
+              "type": "string",
+              "default": "approved",
+              "title": "State"
             }
           }
         ],
         "responses": {
           "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/MemoryView"
                   },
-                  "title": "Response Browse V1 Memory Get",
-                  "type": "array"
+                  "title": "Response Browse V1 Memory Get"
                 }
               }
-            },
-            "description": "Successful Response"
+            }
           },
           "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            },
-            "description": "Validation Error"
+            }
           }
-        },
+        }
+      },
+      "post": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Create",
+        "operationId": "create_v1_memory_post",
         "security": [
           {
             "HTTPBearer": []
           }
         ],
-        "summary": "Browse",
-        "tags": [
-          "memory"
-        ]
-      },
-      "post": {
-        "operationId": "create_v1_memory_post",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/MemoryInput"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "201": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MemoryView"
                 }
               }
-            },
-            "description": "Successful Response"
+            }
           },
           "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Create",
-        "tags": [
-          "memory"
-        ]
-      }
-    },
-    "/v1/memory/conversations/{conversation}": {
-      "get": {
-        "operationId": "get_conversation_preference_v1_memory_conversations__conversation__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "conversation",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Conversation",
-              "type": "string"
             }
           }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConversationPreference"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Conversation Preference",
-        "tags": [
-          "memory"
-        ]
+        }
       },
-      "put": {
-        "operationId": "conversation_preference_v1_memory_conversations__conversation__put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "conversation",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Conversation",
-              "type": "string"
-            }
-          }
+      "delete": {
+        "tags": [
+          "memory"
         ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ConversationPreference"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ConversationPreference"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
+        "summary": "Clear",
+        "operationId": "clear_v1_memory_delete",
         "security": [
           {
             "HTTPBearer": []
           }
         ],
-        "summary": "Conversation Preference",
-        "tags": [
-          "memory"
-        ]
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/State"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/memory/export": {
       "get": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Export",
         "operationId": "export_v1_memory_export_get",
         "responses": {
           "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "items": {
                     "$ref": "#/components/schemas/MemoryView"
                   },
-                  "title": "Response Export V1 Memory Export Get",
-                  "type": "array"
+                  "type": "array",
+                  "title": "Response Export V1 Memory Export Get"
                 }
               }
-            },
-            "description": "Successful Response"
+            }
           }
         },
         "security": [
           {
             "HTTPBearer": []
           }
-        ],
-        "summary": "Export",
+        ]
+      }
+    },
+    "/v1/memory/{memory_id}": {
+      "patch": {
         "tags": [
           "memory"
-        ]
+        ],
+        "summary": "Edit",
+        "operationId": "edit_v1_memory__memory_id__patch",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "memory_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Memory Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Edit"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemoryView"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Delete One",
+        "operationId": "delete_one_v1_memory__memory_id__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "memory_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Memory Id"
+            }
+          },
+          {
+            "name": "revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "title": "Revision"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/memory/proposals": {
       "post": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Propose",
         "operationId": "propose_v1_memory_proposals_post",
         "requestBody": {
           "content": {
@@ -2259,167 +1641,201 @@
         },
         "responses": {
           "201": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MemoryView"
                 }
               }
-            },
-            "description": "Successful Response"
+            }
           },
           "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            },
-            "description": "Validation Error"
+            }
           }
         },
         "security": [
           {
             "HTTPBearer": []
           }
-        ],
-        "summary": "Propose",
-        "tags": [
-          "memory"
         ]
       }
     },
     "/v1/memory/proposals/{memory_id}/review": {
       "post": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Review",
         "operationId": "review_v1_memory_proposals__memory_id__review_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
         "parameters": [
           {
-            "in": "path",
             "name": "memory_id",
+            "in": "path",
             "required": true,
             "schema": {
+              "type": "string",
               "format": "uuid",
-              "title": "Memory Id",
-              "type": "string"
+              "title": "Memory Id"
             }
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Review"
               }
             }
-          },
-          "required": true
+          }
         },
         "responses": {
           "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MemoryView"
                 }
               }
-            },
-            "description": "Successful Response"
+            }
           },
           "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            },
-            "description": "Validation Error"
+            }
           }
-        },
+        }
+      }
+    },
+    "/v1/memory/conversations/{conversation}": {
+      "get": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Get Conversation Preference",
+        "operationId": "get_conversation_preference_v1_memory_conversations__conversation__get",
         "security": [
           {
             "HTTPBearer": []
           }
         ],
-        "summary": "Review",
-        "tags": [
-          "memory"
-        ]
-      }
-    },
-    "/v1/memory/settings": {
-      "get": {
-        "operationId": "get_preferences_v1_memory_settings_get",
+        "parameters": [
+          {
+            "name": "conversation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation"
+            }
+          }
+        ],
         "responses": {
           "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/State"
+                  "$ref": "#/components/schemas/ConversationPreference"
                 }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Preferences",
-        "tags": [
-          "memory"
-        ]
-      },
-      "put": {
-        "operationId": "set_preferences_v1_memory_settings_put",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Preferences"
               }
             }
           },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/State"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
           "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            },
-            "description": "Validation Error"
+            }
           }
-        },
+        }
+      },
+      "put": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Conversation Preference",
+        "operationId": "conversation_preference_v1_memory_conversations__conversation__put",
         "security": [
           {
             "HTTPBearer": []
           }
         ],
-        "summary": "Set Preferences",
-        "tags": [
-          "memory"
-        ]
+        "parameters": [
+          {
+            "name": "conversation",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Conversation"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConversationPreference"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationPreference"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/v1/memory/sync": {
       "post": {
+        "tags": [
+          "memory"
+        ],
+        "summary": "Sync",
         "operationId": "sync_v1_memory_sync_post",
         "requestBody": {
           "content": {
@@ -2433,356 +1849,1078 @@
         },
         "responses": {
           "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Page"
                 }
               }
-            },
-            "description": "Successful Response"
+            }
           },
           "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            },
-            "description": "Validation Error"
+            }
           }
         },
         "security": [
           {
             "HTTPBearer": []
           }
-        ],
-        "summary": "Sync",
-        "tags": [
-          "memory"
         ]
       }
     },
-    "/v1/memory/{memory_id}": {
-      "delete": {
-        "operationId": "delete_one_v1_memory__memory_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "memory_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Memory Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "revision",
-            "required": true,
-            "schema": {
-              "maximum": 9007199254740991,
-              "minimum": 1,
-              "title": "Revision",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Delete One",
-        "tags": [
-          "memory"
-        ]
-      },
-      "patch": {
-        "operationId": "edit_v1_memory__memory_id__patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "memory_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Memory Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/Edit"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MemoryView"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Edit",
-        "tags": [
-          "memory"
-        ]
-      }
-    },
-    "/v1/providers": {
-      "get": {
-        "operationId": "status_v1_providers_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/ProviderStatus"
-                  },
-                  "title": "Response Status V1 Providers Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Status",
-        "tags": [
-          "providers"
-        ]
-      }
-    },
-    "/v1/providers/{provider}/credential": {
-      "delete": {
-        "operationId": "revoke_v1_providers__provider__credential_delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "provider",
-            "required": true,
-            "schema": {
-              "enum": [
-                "gemini",
-                "openrouter"
-              ],
-              "title": "Provider",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Revoke",
-        "tags": [
-          "providers"
-        ]
-      },
-      "put": {
-        "operationId": "replace_v1_providers__provider__credential_put",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "provider",
-            "required": true,
-            "schema": {
-              "enum": [
-                "gemini",
-                "openrouter"
-              ],
-              "title": "Provider",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CredentialInput"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Replace",
-        "tags": [
-          "providers"
-        ]
-      }
-    },
-    "/v1/voice/sessions": {
+    "/v1/actions/validate": {
       "post": {
-        "operationId": "start_v1_voice_sessions_post",
+        "tags": [
+          "actions"
+        ],
+        "summary": "Validate Handoff",
+        "operationId": "validate_handoff_v1_actions_validate_post",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VoiceSessionInput"
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/OpenApp"
+                  },
+                  {
+                    "$ref": "#/components/schemas/OpenUrl"
+                  }
+                ],
+                "title": "Proposal",
+                "discriminator": {
+                  "propertyName": "action",
+                  "mapping": {
+                    "apps.open": "#/components/schemas/OpenApp",
+                    "web.open": "#/components/schemas/OpenUrl"
+                  }
+                }
               }
             }
           },
           "required": true
         },
         "responses": {
-          "201": {
+          "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VoiceLease"
+                  "$ref": "#/components/schemas/ValidatedHandoff"
                 }
               }
-            },
-            "description": "Successful Response"
+            }
           },
           "422": {
+            "description": "Validation Error",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
-            },
-            "description": "Validation Error"
+            }
           }
         },
         "security": [
           {
             "HTTPBearer": []
           }
-        ],
-        "summary": "Start",
-        "tags": [
-          "voice"
         ]
       }
     },
-    "/v1/voice/sessions/{session_id}": {
-      "delete": {
-        "operationId": "stop_v1_voice_sessions__session_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "session_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Session Id",
-              "type": "string"
-            }
-          }
+    "/health/live": {
+      "get": {
+        "tags": [
+          "health"
         ],
+        "summary": "Live",
+        "description": "Report that the API process is running.",
+        "operationId": "live_health_live_get",
         "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
+          "200": {
+            "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Live Health Live Get"
                 }
               }
-            },
-            "description": "Validation Error"
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Ready",
+        "description": "Probe PostgreSQL and the authentication schema.",
+        "operationId": "ready_health_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response Ready Health Ready Get"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database or schema unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "string"
+                  },
+                  "type": "object",
+                  "title": "Response 503 Ready Health Ready Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AccessToken": {
+        "properties": {
+          "account_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account Id"
+          },
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "const": "bearer",
+            "title": "Token Type",
+            "default": "bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In"
           }
         },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
+        "type": "object",
+        "required": [
+          "account_id",
+          "access_token",
+          "expires_in"
         ],
-        "summary": "Stop",
-        "tags": [
-          "voice"
-        ]
+        "title": "AccessToken"
+      },
+      "Account": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email"
+        ],
+        "title": "Account"
+      },
+      "Capability": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target"
+          },
+          "max_context_chars": {
+            "type": "integer",
+            "title": "Max Context Chars"
+          },
+          "max_output_chars": {
+            "type": "integer",
+            "title": "Max Output Chars"
+          },
+          "maximum_cost_micros": {
+            "type": "integer",
+            "title": "Maximum Cost Micros"
+          },
+          "streaming_text": {
+            "type": "boolean",
+            "title": "Streaming Text",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "model",
+          "target",
+          "max_context_chars",
+          "max_output_chars",
+          "maximum_cost_micros"
+        ],
+        "title": "Capability"
+      },
+      "Category": {
+        "type": "string",
+        "enum": [
+          "communication",
+          "interest",
+          "project",
+          "learning",
+          "fact",
+          "task"
+        ],
+        "title": "Category"
+      },
+      "Conversation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "updated_at"
+        ],
+        "title": "Conversation"
+      },
+      "ConversationInput": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "title": "ConversationInput"
+      },
+      "ConversationPreference": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "ConversationPreference"
+      },
+      "CredentialInput": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "maxLength": 512,
+            "minLength": 8,
+            "format": "password",
+            "title": "Key",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "CredentialInput"
+      },
+      "Credentials": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "title": "Email"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 15,
+            "format": "password",
+            "title": "Password",
+            "writeOnly": true
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "Credentials"
+      },
+      "Edit": {
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Content"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "retention_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Retention Days",
+            "default": 90
+          },
+          "revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 1.0,
+            "title": "Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "content",
+          "category",
+          "revision"
+        ],
+        "title": "Edit"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "detail": {
+            "type": "string",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "MemoryInput": {
+        "properties": {
+          "content": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Content"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "retention_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Retention Days",
+            "default": 90
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "content",
+          "category"
+        ],
+        "title": "MemoryInput"
+      },
+      "MemoryView": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "content": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Content"
+          },
+          "category": {
+            "$ref": "#/components/schemas/Category"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "approved",
+              "proposed",
+              "rejected",
+              "deleted"
+            ],
+            "title": "State"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "user",
+              "mock_proposal"
+            ],
+            "title": "Source"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "updated_at": {
+            "type": "string",
+            "title": "Updated At"
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "Expires At"
+          },
+          "revision": {
+            "type": "integer",
+            "title": "Revision"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "content",
+          "category",
+          "state",
+          "source",
+          "created_at",
+          "updated_at",
+          "expires_at",
+          "revision"
+        ],
+        "title": "MemoryView"
+      },
+      "Message": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "role",
+          "text",
+          "created_at"
+        ],
+        "title": "Message"
+      },
+      "OpenApp": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "apps.open",
+            "title": "Action"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 256,
+            "pattern": "^[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+$",
+            "title": "Target"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "target"
+        ],
+        "title": "OpenApp"
+      },
+      "OpenUrl": {
+        "properties": {
+          "action": {
+            "type": "string",
+            "const": "web.open",
+            "title": "Action"
+          },
+          "target": {
+            "type": "string",
+            "maxLength": 2048,
+            "minLength": 9,
+            "title": "Target"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "target"
+        ],
+        "title": "OpenUrl"
+      },
+      "Operation": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "memory_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Memory Id"
+          },
+          "revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "memory_id",
+          "revision"
+        ],
+        "title": "Operation"
+      },
+      "Page": {
+        "properties": {
+          "cursor": {
+            "type": "integer",
+            "title": "Cursor"
+          },
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryView"
+            },
+            "type": "array",
+            "title": "Changes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cursor",
+          "changes"
+        ],
+        "title": "Page"
+      },
+      "Preferences": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "sync_enabled": {
+            "type": "boolean",
+            "title": "Sync Enabled"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "sync_enabled"
+        ],
+        "title": "Preferences"
+      },
+      "Proposal": {
+        "properties": {
+          "cue": {
+            "type": "string",
+            "enum": [
+              "concise",
+              "examples",
+              "brief_ar"
+            ],
+            "title": "Cue"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "cue"
+        ],
+        "title": "Proposal"
+      },
+      "ProviderStatus": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "gemini",
+              "openrouter"
+            ],
+            "title": "Id"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "cloud"
+            ],
+            "title": "Target"
+          },
+          "text_streaming": {
+            "type": "boolean",
+            "title": "Text Streaming"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "credential_configured": {
+            "type": "boolean",
+            "title": "Credential Configured"
+          },
+          "eligibility": {
+            "type": "string",
+            "enum": [
+              "mock",
+              "disabled"
+            ],
+            "title": "Eligibility"
+          },
+          "daily_requests": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Requests"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "target",
+          "text_streaming",
+          "model",
+          "credential_configured",
+          "eligibility",
+          "daily_requests"
+        ],
+        "title": "ProviderStatus"
+      },
+      "Review": {
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "title": "Approve"
+          },
+          "revision": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MemoryInput"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "approve",
+          "revision"
+        ],
+        "title": "Review"
+      },
+      "State": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "sync_enabled": {
+            "type": "boolean",
+            "title": "Sync Enabled"
+          },
+          "epoch": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Epoch"
+          },
+          "cursor": {
+            "type": "integer",
+            "title": "Cursor"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "enabled",
+          "sync_enabled",
+          "epoch",
+          "cursor"
+        ],
+        "title": "State"
+      },
+      "SyncInput": {
+        "properties": {
+          "epoch": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Epoch"
+          },
+          "after": {
+            "type": "integer",
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "After",
+            "default": 0
+          },
+          "operation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Operation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "epoch"
+        ],
+        "title": "SyncInput"
+      },
+      "Target": {
+        "type": "string",
+        "enum": [
+          "mock",
+          "cloud",
+          "device"
+        ],
+        "title": "Target"
+      },
+      "Tone": {
+        "type": "string",
+        "enum": [
+          "balanced",
+          "warm",
+          "concise"
+        ],
+        "title": "Tone"
+      },
+      "TurnInput": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Message"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 80,
+            "title": "Model",
+            "default": "avenelle-mock"
+          },
+          "target": {
+            "$ref": "#/components/schemas/Target",
+            "default": "mock"
+          },
+          "tone": {
+            "$ref": "#/components/schemas/Tone",
+            "default": "balanced"
+          },
+          "allow_cloud": {
+            "type": "boolean",
+            "title": "Allow Cloud",
+            "default": false
+          },
+          "allow_memory": {
+            "type": "boolean",
+            "title": "Allow Memory",
+            "default": false
+          },
+          "voice_session": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voice Session"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "message"
+        ],
+        "title": "TurnInput"
+      },
+      "Usage": {
+        "properties": {
+          "requests": {
+            "type": "integer",
+            "title": "Requests"
+          },
+          "input_chars": {
+            "type": "integer",
+            "title": "Input Chars"
+          },
+          "output_chars": {
+            "type": "integer",
+            "title": "Output Chars"
+          },
+          "cost_micros": {
+            "type": "integer",
+            "title": "Cost Micros"
+          }
+        },
+        "type": "object",
+        "required": [
+          "requests",
+          "input_chars",
+          "output_chars",
+          "cost_micros"
+        ],
+        "title": "Usage"
+      },
+      "ValidatedHandoff": {
+        "properties": {
+          "account": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Account"
+          },
+          "proposal": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/OpenApp"
+              },
+              {
+                "$ref": "#/components/schemas/OpenUrl"
+              }
+            ],
+            "title": "Proposal",
+            "discriminator": {
+              "propertyName": "action",
+              "mapping": {
+                "apps.open": "#/components/schemas/OpenApp",
+                "web.open": "#/components/schemas/OpenUrl"
+              }
+            }
+          }
+        },
+        "type": "object",
+        "required": [
+          "account",
+          "proposal"
+        ],
+        "title": "ValidatedHandoff"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "VoiceLease": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "expires_at",
+          "expires_in"
+        ],
+        "title": "VoiceLease"
+      },
+      "VoiceSessionInput": {
+        "properties": {
+          "conversation_id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Conversation Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "conversation_id"
+        ],
+        "title": "VoiceSessionInput"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
       }
     }
   }

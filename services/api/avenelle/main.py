@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError, SQLAlchemyError, TimeoutError
 
+from avenelle.actions import router as action_router
 from avenelle.auth import password_hasher, router
 from avenelle.chat import router as chat_router
 from avenelle.chat_schema import conversations, generations, messages, voice_sessions
@@ -60,6 +61,7 @@ app.include_router(chat_router)
 app.include_router(provider_router)
 app.include_router(voice_router)
 app.include_router(memory_router)
+app.include_router(action_router)
 app.add_middleware(MemoryBodyLimit)
 
 
@@ -82,7 +84,14 @@ async def handle_errors(
         response = JSONResponse({"detail": "Internal server error"}, status_code=500)
 
     if request.scope["path"].startswith(
-        ("/v1/auth/", "/v1/chat/", "/v1/providers", "/v1/voice/", "/v1/memory")
+        (
+            "/v1/auth/",
+            "/v1/chat/",
+            "/v1/providers",
+            "/v1/voice/",
+            "/v1/memory",
+            "/v1/actions",
+        )
     ):
         response.headers["Cache-Control"] = "no-store"
     return response

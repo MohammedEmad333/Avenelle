@@ -1,5 +1,7 @@
 # Permissions and Privacy
 
+Android actions introduce narrowly scoped launcher discovery, notification permission and boot restoration for already-approved reminders. The permission switches are account-scoped. Review the [Action authorization](action-authorization.md) and [physical checks](../testing/android-action-validation.md).
+
 **Status:** Proposed security requirements for the Avenelle MVP.
 
 ## 1. Privacy principles
