@@ -50,7 +50,7 @@ Technology selections remain subject to implementation validation and the releva
 
 ## Development status
 
-Early development. The Android app supports English and Arabic sign-in, conversation history, streaming mock chat, on-device push-to-talk on supported Android devices, and playback through installed local Android voices. The independent FastAPI backend persists conversations, short-lived sessions, and generation usage in PostgreSQL. Real inference providers, bidirectional voice, memory, and Android actions are roadmap items.
+Avenelle is an integrated pre-release Android prototype. The current `main` includes English and Arabic sign-in, PostgreSQL-backed conversation history and streamed mock chat, on-device push-to-talk with installed local Android speech voices, a provisional Flutter vector avatar, optional encrypted memory with separate synchronization consent, and a permissioned Android Action Engine for app and HTTPS handoffs, private notes, and inexact reminders. The mock provider remains the only active inference route; paid cloud inference and native cloud audio are disabled. Physical-device validation is in progress: some reminder, storage, lifecycle, performance, and accessibility cases remain pending. The final character design is not yet approved.
 
 No production deployment, paid service activation, or public release is authorized by this status.
 
