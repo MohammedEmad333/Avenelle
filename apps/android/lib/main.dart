@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'avatar/avatar_state.dart';
+import 'avatar/avatar_view.dart';
 import 'chat_api.dart';
 import 'memory_repository.dart';
 import 'memory_screen.dart';
@@ -32,6 +34,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   late final VoiceController _voice;
   VoiceDialogue? _dialogue;
   MemoryRepository? _memory;
+  AvatarPreferences _avatar = const AvatarPreferences();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _message = TextEditingController();
@@ -448,6 +451,46 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                     if (_api case final ProviderStatusApi providers)
                       ProviderSettings(api: providers, arabic: _arabic),
                   ],
+                  const SizedBox(height: 16),
+                  Text(tr('avatarTitle')),
+                  Center(
+                    child: AvatarView(
+                      activity: AvatarActivity.idle,
+                      preferences: _avatar,
+                      expression: AvatarExpression.cheerful,
+                    ),
+                  ),
+                  for (final (labelKey, value, change) in [
+                    (
+                      'avatarVisible',
+                      _avatar.visible,
+                      (bool value) => _avatar.withChanges(visible: value),
+                    ),
+                    (
+                      'avatarAnimate',
+                      _avatar.animate,
+                      (bool value) => _avatar.withChanges(animate: value),
+                    ),
+                    (
+                      'avatarReduced',
+                      _avatar.reducedMotion,
+                      (bool value) => _avatar.withChanges(reducedMotion: value),
+                    ),
+                    (
+                      'avatarLarge',
+                      _avatar.large,
+                      (bool value) => _avatar.withChanges(large: value),
+                    ),
+                  ])
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(tr(labelKey)),
+                      value: value,
+                      onChanged: (enabled) {
+                        setState(() => _avatar = change(enabled));
+                        updateSheet(() {});
+                      },
+                    ),
                 ],
               ),
             ),
@@ -690,6 +733,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
       MaterialPageRoute(
         builder: (context) => VoiceConversationScreen(
           dialogue: dialogue,
+          avatar: _avatar,
           arabic: _arabic,
           onSignOut: () => unawaited(_signOut()),
         ),
@@ -738,6 +782,14 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   }
 
   Widget _chat(BuildContext context) {
+    final activity = avatarActivity(
+      audio: _dialogue == null ? _voice.phase : VoicePhase.idle,
+      playing: _dialogue == null && _voice.playbackActive,
+      generating: _pending != null && !_stopping,
+      interrupted: _notice == 'stopped',
+      offline: _error == 'offline' || _error == 'timeout',
+      failed: _error != null && _error != 'offline' && _error != 'timeout',
+    );
     final rows = [
       for (final item in _messages)
         _bubble(item.role, item.text, playable: true),
@@ -783,19 +835,35 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  ListTile(
-                    dense: true,
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    tileColor: const Color(0xFF1C252A),
-                    leading: const Icon(Icons.science_outlined, color: _teal),
-                    title: Text(
-                      tr('mock'),
-                      style: const TextStyle(color: _teal),
-                    ),
-                    subtitle: Text(tr('mockDetail')),
+                  Row(
+                    children: [
+                      AvatarView(
+                        activity: activity,
+                        preferences: _avatar,
+                        expression:
+                            _messages.isEmpty && activity == AvatarActivity.idle
+                            ? AvatarExpression.cheerful
+                            : AvatarExpression.neutral,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          tileColor: const Color(0xFF1C252A),
+                          title: Text(
+                            tr('mock'),
+                            style: const TextStyle(color: _teal),
+                          ),
+                          subtitle: Text(tr('mockDetail')),
+                        ),
+                      ),
+                    ],
                   ),
                   if (_loading) const LinearProgressIndicator(),
                   Expanded(

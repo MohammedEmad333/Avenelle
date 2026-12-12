@@ -278,3 +278,7 @@ Android alternates local recognition and synthesis around the authenticated text
 ## Memory
 
 Device-only notes use Android Keystore-backed storage. Opted-in cloud records use PostgreSQL and a separate server encryption key. Retrieval is opt-in per conversation. See [ADR 0007](../adr/0007-encrypted-memory-and-synchronization.md) and the [memory architecture](memory.md).
+
+## Avatar presentation
+
+Flutter projects chat and native audio activity into a read-only portrait state. The renderer runs locally with a bundled original vector prototype and supports static reduced-motion and icon fallback modes. See [avatar architecture](avatar.md) and [ADR 0008](../adr/0008-flutter-avatar-rendering.md).

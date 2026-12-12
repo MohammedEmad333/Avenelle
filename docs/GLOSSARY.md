@@ -75,3 +75,15 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 - **Sync cursor** — The latest ordered cloud change a device has applied.
 - **Sync epoch** — The generation of one account's synchronization history, reset by cloud clear.
 - **Tombstone** — A deleted record's identifier and revision that reject stale writes without retaining its text.
+
+## Avatar
+
+| Term | Definition |
+|---|---|
+| Animation Controller | Flutter controller that advances a visible portrait's animation phase and stops on interruption or loss of visibility. |
+| Avatar Renderer | Replaceable local renderer that validates assets and draws the selected portrait frame. |
+| Avatar State Machine | Presentation logic that maps current interaction and audio signals to a single avatar activity. |
+| Expression | Neutral or cheerful visual pose selected by the interface. |
+| Reduced Motion | System or user preference that disables movement while retaining static poses and textual status. |
+| Speech Synchronization | Starting and stopping approximate mouth motion from the current native playback lifecycle. |
+| Viseme | A visible mouth shape associated with one or more speech sounds. The prototype uses procedural movement without viseme input. |

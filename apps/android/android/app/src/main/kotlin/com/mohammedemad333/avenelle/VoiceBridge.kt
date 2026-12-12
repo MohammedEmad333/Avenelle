@@ -265,7 +265,12 @@ internal class VoiceBridge(private val activity: Activity, messenger: BinaryMess
     private fun configureTts(engine: TextToSpeech) {
         ttsReady = engine.setAudioAttributes(speechAttributes) == TextToSpeech.SUCCESS &&
             engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(id: String?) = Unit
+                override fun onStart(id: String?) {
+                    main.post {
+                        val current = speechId
+                        if (current != null && id == current.toString()) send(current, "speechStarted")
+                    }
+                }
                 override fun onDone(id: String?) = speechEnded(id, "speechDone")
                 override fun onStop(id: String?, interrupted: Boolean) = speechEnded(id, "interrupted")
                 @Deprecated("Android requires the legacy callback")
