@@ -30,3 +30,5 @@ PostgreSQL full-text search offers indexed lexemes and ranking. Indexing plainte
 Reviewed MohammedEmad333-owned Masari at `cd3abe7238f95267099b113e5565d3c142deb00f`, including its passphrase-based AES-GCM calendar codec and periodic background sync. Its backup/key model and unattended polling do not fit Avenelle's manual opt-in policy. A source license was not evident in the inspected tree, so no source was reused. NOVADownloader at `4c605d75b93aeece6010fc5ca5f17968c8493e77` declares MIT and shares ownership, but its storage does not supply a compatible account memory protocol. Avenelle is independent of NOVA-AI.
 
 See [ADR 0007](../adr/0007-encrypted-memory-and-synchronization.md) and [privacy and retention](../security/memory-and-data-retention.md).
+
+Android action notes are private records in a separate account-scoped store. They enter neither memory synchronization nor model context through the Action Engine. See [Action Engine](action-engine.md).

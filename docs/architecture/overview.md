@@ -1,5 +1,10 @@
 # Avenelle Architecture Overview
 
+## Android actions
+
+The companion has an independent Android action subsystem with account-scoped local approval, encrypted notes, and native reminder and launcher ports. See the [Action Engine](action-engine.md).
+
+
 **Status:** Accepted (ADR 0001)  
 **Product:** Avenelle  
 **Tagline:** Your AI. Your world. Your companion.

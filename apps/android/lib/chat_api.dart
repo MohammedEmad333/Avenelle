@@ -247,6 +247,29 @@ class HttpChatApi
     }
   }
 
+  Future<void> validateDeviceAction(
+    String owner,
+    String action,
+    String target,
+  ) async {
+    final token = _token;
+    if (token == null || await memoryAccount() != owner || _token != token) {
+      throw const ApiFailure('session');
+    }
+    final data = await _json(
+      'POST',
+      '/v1/actions/validate',
+      body: {'action': action, 'target': target},
+    ) as Map<String, dynamic>;
+    final proposal = data['proposal'] as Map<String, dynamic>;
+    if (_token != token ||
+        data['account'] != owner ||
+        proposal['action'] != action ||
+        proposal['target'] != target) {
+      throw const ApiFailure('session');
+    }
+  }
+
   @override
   Future<String> memoryAccount() async {
     if (_memoryOwner case final cached?) return cached;

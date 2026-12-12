@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'avatar/avatar_state.dart';
 import 'avatar/avatar_view.dart';
 import 'chat_api.dart';
+import 'actions/action_engine.dart';
+import 'actions/action_screen.dart';
 import 'memory_repository.dart';
 import 'memory_screen.dart';
 import 'provider_settings.dart';
@@ -51,6 +53,8 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   bool _moreMessages = false;
   bool _moreChats = false;
   bool _stopping = false;
+  ActionEngine? _actions;
+  bool _openingActions = false;
   int _sessionVersion = 0;
   String _tone = 'balanced';
   String? _notice;
@@ -114,6 +118,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _actions?.close();
     _memory?.close();
     _dialogue?.dispose();
     _dialogue = null;
@@ -133,6 +138,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
 
   void _clearSession() {
     _sessionVersion++;
+    _actions?.close();
     _memory?.close();
     _memory = null;
     if (_dialogue case final dialogue?) unawaited(dialogue.stop());
@@ -265,9 +271,60 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _send() async {
+  Future<void> _openActions(
+    BuildContext context,
+    HttpChatApi api, {
+    ActionDraft? draft,
+  }) async {
+    if (_openingActions || _actions != null) return;
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final version = _sessionVersion;
+    _openingActions = true;
+    try {
+      final owner = await api.memoryAccount();
+      if (!mounted ||
+          version != _sessionVersion ||
+          !_signedIn ||
+          _voice.active) {
+        return;
+      }
+      final actions = ActionEngine(
+        owner,
+        AndroidActionStore(),
+        AndroidDeviceActions(),
+        validateHandoff: (action, target) =>
+            api.validateDeviceAction(owner, action, target),
+      );
+      _actions = actions;
+      if (draft != null) _message.clear();
+      final result = await navigator.push<String>(
+        MaterialPageRoute<String>(
+          builder: (_) =>
+              ActionScreen(engine: actions, arabic: _arabic, draft: draft),
+        ),
+      );
+      if (mounted && version == _sessionVersion && result != null) {
+        messenger.showSnackBar(SnackBar(content: Text(result)));
+      }
+    } on Object catch (failure) {
+      if (mounted && version == _sessionVersion) _showError(failure);
+    } finally {
+      _actions?.close();
+      _actions = null;
+      _openingActions = false;
+    }
+  }
+
+  Future<void> _send(BuildContext context) async {
     final text = _message.text.trim();
     if (_busy || text.isEmpty || _voice.recognizing) return;
+    if (_api case final HttpChatApi api) {
+      if (ActionDraft.fromChat(text) case final draft?) {
+        await _openActions(context, api, draft: draft);
+        return;
+      }
+    }
     final version = _sessionVersion;
     final id = generationId();
     var started = false;
@@ -632,6 +689,16 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
             icon: const Icon(Icons.add),
             label: Text(tr('new')),
           ),
+          if (_api case final HttpChatApi api)
+            ListTile(
+              leading: const Icon(Icons.fact_check_outlined),
+              title: Text(_arabic ? 'الإجراءات' : 'Actions'),
+              enabled: !_busy,
+              onTap: () {
+                Navigator.pop(context);
+                unawaited(_openActions(context, api));
+              },
+            ),
           if (_conversations.isEmpty)
             Padding(
               padding: const EdgeInsets.all(12),
@@ -966,7 +1033,9 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                       else
                         IconButton.filled(
                           tooltip: tr('send'),
-                          onPressed: _busy || _voice.recognizing ? null : _send,
+                          onPressed: _busy || _voice.recognizing
+                              ? null
+                              : () => _send(context),
                           icon: const Icon(Icons.arrow_upward),
                         ),
                     ],
