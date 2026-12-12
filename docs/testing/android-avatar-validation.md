@@ -19,3 +19,8 @@ Use a midrange Android device with approximately 4 GB of RAM and a 60 Hz display
 Exercise Arabic RTL and English at 320 logical pixels and 200% text scaling. Verify TalkBack status announcements, Android Remove animations, manual motion and visibility settings, foreground recovery, headset interruption, denied microphone permission, unavailable local voices, and offline access. Confirm no new voice or network permissions are requested. Repeat the [voice](android-voice-validation.md) and [memory](android-memory-validation.md) physical checks.
 
 Automated fixtures establish event behavior. Frame rate, battery, physical speech timing and memory measurements require physical-device runs.
+
+
+## Integrated main build smoke observation
+
+On Xiaomi 2201116SC / Android 13 (API 33), the owner installed the integrated `main` debug APK at commit `8f319dcb35656540a3ea86ccd14b60466d40aa6b` (APK SHA-256 `39bdb7400bade0a3aa1602458235c4b7abcce9e72c32736b06b1b5e9810eb8b2`). The provisional avatar portrait was visible on the chat screen. This confirms that the avatar widget and artwork are present in the integrated build. Physical idle blink, listening animation, utterance-scoped mouth motion, reduced-motion behavior, TalkBack announcements, and frame/memory performance have not yet been verified on hardware and remain Pending.
