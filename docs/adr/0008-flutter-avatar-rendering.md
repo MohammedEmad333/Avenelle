@@ -1,7 +1,9 @@
 # ADR 0008 — Flutter avatar rendering
 
 **Date:** 2026-12-10  
-**Status:** Proposed
+**Status:** Accepted
+
+Accepted on 2026-12-12 with the merge of the integrated avatar and Android action build. Acceptance covers the Flutter rendering architecture and its current provisional implementation; it does not constitute final approval of the character artwork.
 
 ## Context
 

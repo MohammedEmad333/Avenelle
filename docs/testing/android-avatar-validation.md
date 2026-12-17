@@ -19,3 +19,17 @@ Use a midrange Android device with approximately 4 GB of RAM and a 60 Hz display
 Exercise Arabic RTL and English at 320 logical pixels and 200% text scaling. Verify TalkBack status announcements, Android Remove animations, manual motion and visibility settings, foreground recovery, headset interruption, denied microphone permission, unavailable local voices, and offline access. Confirm no new voice or network permissions are requested. Repeat the [voice](android-voice-validation.md) and [memory](android-memory-validation.md) physical checks.
 
 Automated fixtures establish event behavior. Frame rate, battery, physical speech timing and memory measurements require physical-device runs.
+
+
+
+### Integrated Listening-state observation
+
+On Xiaomi 2201116SC / Android 13 (API 33), using integrated `main` build `8f319dcb35656540a3ea86ccd14b60466d40aa6b`, the owner started the microphone from the chat composer and confirmed that the avatar's movement changed when microphone listening began. This is an owner-confirmed basic Listening-state visual pass. No video, recognizer transcript, microphone-ready timestamp, or animation timing measurement was supplied; those detailed checks remain Pending.
+
+### Integrated Speaking-state observation
+
+On Xiaomi 2201116SC / Android 13 (API 33), using integrated `main` build `8f319dcb35656540a3ea86ccd14b60466d40aa6b`, the owner played an Avenelle assistant reply through the message speaker control and confirmed that the avatar's mouth moved during playback. Record this as a basic physical Speaking-state visual pass. Exact alignment to the Android TTS start callback, mouth-stop latency after playback ends or cancellation, and repeatability across local voices were not measured and remain Pending.
+
+## Integrated main build smoke observation
+
+On Xiaomi 2201116SC / Android 13 (API 33), the owner installed the integrated `main` debug APK at commit `8f319dcb35656540a3ea86ccd14b60466d40aa6b` (APK SHA-256 `39bdb7400bade0a3aa1602458235c4b7abcce9e72c32736b06b1b5e9810eb8b2`). The provisional avatar portrait was visible on the chat screen. This confirms that the avatar widget and artwork are present in the integrated build. The owner subsequently confirmed that idle movement is present during the 10-second idle check. Record this as a basic physical Idle-motion pass; no video was supplied, so blink cadence, frame timing, and performance were not measured. Basic Idle, Listening, and Speaking visual movement has now been owner-confirmed. Exact utterance-scoped timing and stop latency, reduced-motion behavior, TalkBack announcements, and frame/memory performance remain Pending.

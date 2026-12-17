@@ -1,7 +1,9 @@
 # ADR 0009 — Controlled Android action execution
 
 **Date:** 2026-12-10  
-**Status:** Proposed
+**Status:** Accepted
+
+Accepted on 2026-12-12 with the merge of the integrated avatar and Android Action Engine build.
 
 ## Context
 

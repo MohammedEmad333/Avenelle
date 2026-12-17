@@ -2,13 +2,15 @@
 
 ## Build under test
 
-- PR [#10](https://github.com/MohammedEmad333/Avenelle/pull/10), commit `888e7750b9b52e89a88d522d1a085671844a9993`.
-- [Private GitHub Actions artifact](https://github.com/MohammedEmad333/Avenelle/actions/runs/48552186569/artifacts/16409047087).
-- APK SHA-256 `6373cae703229c034aca82c40e9d42fe43fcb8d01e13005b8b7b9e0a999c4f33`.
-- Android application ID `com.mohammedemad333.avenelle`. Debug API endpoint `http://127.0.0.1:8000` on the device.
-- Verified APK version `0.1.0` (code `1`), minimum SDK 24, target SDK 36, and one Android Debug signer using APK Signature Scheme v2.
-- The merged APK requests `INTERNET`, `RECORD_AUDIO`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED`, and the app-scoped signature permission `com.mohammedemad333.avenelle.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`. Launcher queries are scoped. The merged manifest has `allowBackup=false` and requests neither broad package visibility nor exact-alarm privileges.
-- The ZIP contains `COMMIT_SHA`, `SHA256SUMS`, and `avenelle-debug.apk`. Repeat these checks against any replacement APK. This build is for the Action Engine in isolation. Run the same suite plus the avatar smoke suite against a combined build after synchronization.
+- Integrated `main` build, commit `8f319dcb35656540a3ea86ccd14b60466d40aa6b`.
+- [Successful main CI run](https://github.com/MohammedEmad333/Avenelle/actions/runs/48909786361); API, Android, and secrets jobs passed on this exact commit.
+- [Private GitHub Actions artifact](https://github.com/MohammedEmad333/Avenelle/actions/runs/48909786361/artifacts/16588628450), `avenelle-android-debug-8f319dcb35656540a3ea86ccd14b60466d40aa6b`.
+- Artifact ZIP SHA-256: `539bb6438acd96184bc1df54b4c0e9eec5b6896fe7c5d617fa89c96c53c37b6c`.
+- APK SHA-256: `39bdb7400bade0a3aa1602458235c4b7abcce9e72c32736b06b1b5e9810eb8b2`.
+- The downloaded archive passed ZIP integrity validation; its `COMMIT_SHA` matched the integrated main commit and its `SHA256SUMS` entry matched the APK. APK size: 158,088,868 bytes.
+- Android application ID: `com.mohammedemad333.avenelle`; debug API endpoint: `http://127.0.0.1:8000` on the device.
+- Earlier APP/REM/URL observations in the historical device table were captured on the isolated PR #10 build. They are not claims that every action test was rerun on integrated `main`. The integrated-build conversation and avatar smoke observations are recorded separately below.
+- This is a private debug artifact, not a release APK. Production registration, paid inference, and public release remain disabled.
 
 ## Install and capture evidence
 
@@ -214,8 +216,22 @@ On the same Xiaomi 2201116SC / Android 13 (API 33) device and PR #10 build, the 
 
 Record this as a supplemental cancellation observation, not as a pass for REM-03.
 
+## Integrated main build smoke test
+
+**Device:** Xiaomi 2201116SC, Android 13 (API 33).  
+**Build:** integrated `main` commit `8f319dcb35656540a3ea86ccd14b60466d40aa6b`; APK SHA-256 `39bdb7400bade0a3aa1602458235c4b7abcce9e72c32736b06b1b5e9810eb8b2`.
+
+- The owner removed the previous app installation, installed the integrated build, and signed in with the existing account.
+- Termux PostgreSQL 18.2 remained the development database; the API ran in the Ubuntu 24.04 Proot environment. The owner verified `/health/live` returned `{"status":"alive"}` and `/health/ready` returned `{"status":"ready"}`.
+- The conversation drawer showed two existing conversations. The owner opened both and confirmed their earlier Arabic messages and mock-provider replies were present.
+- In one restored conversation, the owner sent `اختبار النسخة المدمجة من Avenelle - 12 ديسمبر` and received a mock-provider reply.
+- The owner closed Avenelle from Android's recent-apps view, relaunched it, reopened the same conversation, and confirmed the new user message and assistant reply remained visible.
+- **Result: Pass — account-backed conversation history survived app removal/reinstallation, and the new conversation turn survived an app process restart.** The final result was owner-confirmed in chat; no separate post-relaunch screenshot or sanitized device log was supplied.
+- The avatar portrait was visible in the integrated chat screen. This confirms the widget/artwork is present, not that its animation timing, reduced-motion behavior, or performance has passed physical measurement.
+- Removing the previous app installation also removed its local Android Keystore key and device-local note/reminder data. Those device-local records are not expected to return through account sign-in. This does not indicate loss of PostgreSQL-backed conversation history.
+
 ## Automated evidence and integration gate
 
 Exact-head CI covers 66 PostgreSQL tests, 48 Flutter tests, Kotlin JVM destination tests, and the Android debug build. Flutter uses synthetic Android ports for approval, account, reminder, and uncertain-execution checks. These results provide separate evidence from the hardware record.
 
-After the approved avatar merge, synchronize the Action Engine branch with updated main, preserve both APK branch conditions and ADR rows, and rerun CI on the integrated candidate. Test the combined APK with microphone readiness, TTS, reduced motion, and the actions in this document. Keep production registration disabled until email ownership verification and account recovery are implemented and verified. Production deployment and public release follow a separate approval.
+The avatar and Android Action Engine are integrated on `main` at `8f319dcb35656540a3ea86ccd14b60466d40aa6b`; exact-main CI passed the API, Android, and secrets jobs. The integrated build has passed the owner-reported conversation restoration and process-restart smoke test recorded above. Re-run remaining APP/REM/URL cases against this integrated artifact before treating the complete Action Engine suite as validated on `main`. Test avatar microphone readiness, local TTS, reduced motion, backgrounding, and interrupted playback. TalkBack remains deferred until the owner schedules it. Production registration remains disabled pending email ownership verification and account recovery; production deployment and public release require separate approval.
