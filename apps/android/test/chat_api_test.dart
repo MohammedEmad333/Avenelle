@@ -1,0 +1,92 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:avenelle/chat_api.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  late HttpServer server;
+  late List<(String, String, Map<String, dynamic>?)> requests;
+
+  setUp(() async {
+    requests = [];
+    server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    server.listen((request) async {
+      final text = await utf8.decoder.bind(request).join();
+      final body = text.isEmpty
+          ? null
+          : jsonDecode(text) as Map<String, dynamic>;
+      requests.add((request.method, request.uri.path, body));
+      final response = request.response;
+      if (request.uri.path == '/v1/auth/login') {
+        response.headers.contentType = ContentType.json;
+        response.write(
+          jsonEncode({'access_token': 'synthetic', 'account_id': 'owner'}),
+        );
+      } else if (request.uri.path.endsWith('/generations')) {
+        response.headers.contentType = ContentType('text', 'event-stream');
+        response.write(
+          'event: started\ndata: {"id":"x","model":"m"}\n\n'
+          'event: done\ndata: {"status":"completed"}\n\n',
+        );
+      } else if (request.uri.path.startsWith('/v1/voice/')) {
+        response.headers.contentType = ContentType.json;
+        response.write(jsonEncode({'id': 'lease', 'expires_in': 60}));
+      } else {
+        response.statusCode = HttpStatus.noContent;
+      }
+      await response.close();
+    });
+  });
+
+  tearDown(() => server.close(force: true));
+
+  Map<String, dynamic> lastGeneration() =>
+      requests.lastWhere((r) => r.$2.endsWith('/generations')).$3!;
+
+  test('typed chat uses the chosen cloud model without memory', () async {
+    final api = HttpChatApi(Uri.parse('http://127.0.0.1:${server.port}'));
+    api.cloudModel = 'gemini-3.1-flash-lite';
+    expect(api.cloudModel, isNull, reason: 'signed-out clients stay on mock');
+
+    await api.authenticate('a@example.com', 'x' * 16, register: false);
+    api.setMemoryConsent('owner', true);
+    await api.generate('chat', 'id-1', 'hello', 'balanced').drain<void>();
+    expect(lastGeneration(), containsPair('target', 'mock'));
+    expect(lastGeneration(), containsPair('allow_memory', true));
+
+    api.cloudModel = 'gemini-3.1-flash-lite';
+    await api.generate('chat', 'id-2', 'hello', 'balanced').drain<void>();
+    expect(lastGeneration(), {
+      'id': 'id-2',
+      'message': 'hello',
+      'tone': 'balanced',
+      'model': 'gemini-3.1-flash-lite',
+      'target': 'cloud',
+      'allow_cloud': true,
+      'allow_memory': false,
+    });
+
+    await api
+        .voiceTurn('chat', 'lease', 'id-3', 'hello', 'balanced')
+        .drain<void>();
+    expect(lastGeneration(), containsPair('target', 'mock'));
+    expect(lastGeneration(), containsPair('voice_session', 'lease'));
+    expect(lastGeneration().containsKey('allow_cloud'), isFalse);
+
+    await api.saveCredential('gemini', 'synthetic-key', freeTierAttested: true);
+    expect(requests.last.$1, 'PUT');
+    expect(requests.last.$2, '/v1/providers/gemini/credential');
+    expect(requests.last.$3, {
+      'key': 'synthetic-key',
+      'free_tier_attested': true,
+    });
+    await api.removeCredential('gemini');
+    expect(requests.last.$1, 'DELETE');
+    expect(api.cloudModel, isNull);
+
+    api.cloudModel = 'gemini-3.1-flash-lite';
+    await api.logout();
+    expect(api.cloudModel, isNull);
+  });
+}

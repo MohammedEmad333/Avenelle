@@ -78,6 +78,16 @@ abstract interface class VoiceDialogueApi {
 
 abstract interface class ProviderStatusApi {
   Future<List<ProviderStatus>> providers();
+  Future<void> saveCredential(
+    String provider,
+    String key, {
+    required bool freeTierAttested,
+  });
+  Future<void> removeCredential(String provider);
+
+  /// The cloud model used for typed chat, or null for the mock provider.
+  String? get cloudModel;
+  set cloudModel(String? model);
 }
 
 class ProviderStatus {
@@ -89,6 +99,7 @@ class ProviderStatus {
     required this.eligibility,
     required this.credentialConfigured,
     required this.dailyRequests,
+    this.freeTierAttested = false,
   });
 
   final String id;
@@ -98,6 +109,9 @@ class ProviderStatus {
   final String eligibility;
   final bool credentialConfigured;
   final int? dailyRequests;
+  final bool freeTierAttested;
+
+  bool get available => eligibility == 'available';
 
   factory ProviderStatus.fromJson(Map<String, dynamic> value) => ProviderStatus(
     id: value['id'] as String,
@@ -107,6 +121,7 @@ class ProviderStatus {
     eligibility: value['eligibility'] as String,
     credentialConfigured: value['credential_configured'] as bool,
     dailyRequests: value['daily_requests'] as int?,
+    freeTierAttested: value['free_tier_attested'] as bool? ?? false,
   );
 }
 
@@ -147,6 +162,7 @@ class HttpChatApi
   String? _token;
   String? _memoryOwner;
   bool _memoryConsent = false;
+  String? _cloudModel;
   final Map<String, HttpClient> _streams = {};
   static const _networkTimeout = Duration(seconds: 10);
 
@@ -299,6 +315,31 @@ class HttpChatApi
   }
 
   @override
+  String? get cloudModel => _cloudModel;
+
+  @override
+  set cloudModel(String? model) => _cloudModel = _token == null ? null : model;
+
+  @override
+  Future<void> saveCredential(
+    String provider,
+    String key, {
+    required bool freeTierAttested,
+  }) async {
+    await _json(
+      'PUT',
+      '/v1/providers/$provider/credential',
+      body: {'key': key, 'free_tier_attested': freeTierAttested},
+    );
+  }
+
+  @override
+  Future<void> removeCredential(String provider) async {
+    await _json('DELETE', '/v1/providers/$provider/credential');
+    if (provider == 'gemini') _cloudModel = null;
+  }
+
+  @override
   Future<List<ProviderStatus>> providers() async {
     final data = await _json('GET', '/v1/providers') as List<dynamic>;
     return data
@@ -322,6 +363,7 @@ class HttpChatApi
       final session = result as Map<String, dynamic>;
       _memoryOwner = session['account_id'] as String?;
       _memoryConsent = false;
+      _cloudModel = null;
       _token = session['access_token'] as String;
     }
   }
@@ -334,6 +376,7 @@ class HttpChatApi
       _token = null;
       _memoryOwner = null;
       _memoryConsent = false;
+      _cloudModel = null;
       for (final client in _streams.values) {
         client.close(force: true);
       }
@@ -441,9 +484,20 @@ class HttpChatApi
           'id': id,
           'message': text,
           'tone': tone,
-          'model': 'avenelle-mock',
-          'target': 'mock',
-          'allow_memory': _memoryConsent,
+          // Voice turns and memory stay on the mock provider.
+          ...switch ((lease, _cloudModel)) {
+            (null, final String model) => {
+              'model': model,
+              'target': 'cloud',
+              'allow_cloud': true,
+              'allow_memory': false,
+            },
+            _ => {
+              'model': 'avenelle-mock',
+              'target': 'mock',
+              'allow_memory': _memoryConsent,
+            },
+          },
           'voice_session': ?lease,
         },
       );

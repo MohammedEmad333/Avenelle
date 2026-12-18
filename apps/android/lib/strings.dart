@@ -103,6 +103,37 @@ const _translations = <String, (String, String)>{
     'Provider status unavailable.',
     'تعذّر جلب حالة المزوّدين.',
   ),
+  'providerSaveFailed': (
+    'Could not update the provider. Try again.',
+    'تعذّر تحديث المزوّد. حاول مجددًا.',
+  ),
+  'geminiReady': (
+    'Free tier ready. You confirmed this key has no billing.',
+    'الاستخدام المجاني جاهز. أكّدت أن هذا المفتاح بلا فوترة.',
+  ),
+  'geminiNeedsKey': (
+    'Add a key from a Google project without billing to use Gemini.',
+    'أضف مفتاحًا من مشروع Google بلا فوترة لاستخدام Gemini.',
+  ),
+  'geminiUse': (
+    'Use Gemini for typed chat',
+    'استخدام Gemini للمحادثة الكتابية',
+  ),
+  'geminiDisclosure': (
+    'Your chat text is sent to Google. Google may use free-tier content to improve its products. Memory and voice conversations stay on the mock provider.',
+    'يُرسل نص محادثتك إلى Google، وقد تستخدم Google محتوى الاستخدام المجاني لتحسين منتجاتها. تبقى الذاكرة والمحادثات الصوتية على المزوّد التجريبي.',
+  ),
+  'geminiAdd': ('Add Gemini key', 'إضافة مفتاح Gemini'),
+  'geminiReplace': ('Replace key', 'استبدال المفتاح'),
+  'geminiRemove': ('Remove key', 'إزالة المفتاح'),
+  'geminiKeyTitle': ('Gemini API key', 'مفتاح Gemini API'),
+  'geminiKeyLabel': ('API key', 'مفتاح API'),
+  'geminiAttest': (
+    'This key belongs to a Google project with no billing account, so Avenelle can only use the free tier.',
+    'هذا المفتاح تابع لمشروع Google بلا حساب فوترة، لذلك لا يستخدم Avenelle إلا المستوى المجاني.',
+  ),
+  'cancel': ('Cancel', 'إلغاء'),
+  'save': ('Save', 'حفظ'),
   'memoryTitle': ('Memory', 'الذاكرة'),
   'memoryEnable': ('Enable memory', 'تفعيل الذاكرة'),
   'memorySync': ('Sync selected memories', 'مزامنة الذكريات المحدّدة'),
