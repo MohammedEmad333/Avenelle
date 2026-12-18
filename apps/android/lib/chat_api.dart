@@ -85,6 +85,9 @@ abstract interface class ProviderStatusApi {
   });
   Future<void> removeCredential(String provider);
 
+  /// Starts a Google billing check and returns the Google sign-in URL.
+  Future<Uri> startBillingCheck();
+
   /// The cloud model used for typed chat, or null for the mock provider.
   String? get cloudModel;
   set cloudModel(String? model);
@@ -100,6 +103,9 @@ class ProviderStatus {
     required this.credentialConfigured,
     required this.dailyRequests,
     this.freeTierAttested = false,
+    this.billingStatus,
+    this.billingCheckedAt,
+    this.billingCheckAvailable = false,
   });
 
   final String id;
@@ -110,6 +116,11 @@ class ProviderStatus {
   final bool credentialConfigured;
   final int? dailyRequests;
   final bool freeTierAttested;
+
+  /// Google-reported billing state: 'free', 'billed' or null when unchecked.
+  final String? billingStatus;
+  final DateTime? billingCheckedAt;
+  final bool billingCheckAvailable;
 
   bool get available => eligibility == 'available';
 
@@ -122,6 +133,15 @@ class ProviderStatus {
     credentialConfigured: value['credential_configured'] as bool,
     dailyRequests: value['daily_requests'] as int?,
     freeTierAttested: value['free_tier_attested'] as bool? ?? false,
+    billingStatus: switch (value['billing_status']) {
+      'free' => 'free',
+      'billed' => 'billed',
+      _ => null,
+    },
+    billingCheckedAt: DateTime.tryParse(
+      value['billing_checked_at'] as String? ?? '',
+    ),
+    billingCheckAvailable: value['billing_check_available'] as bool? ?? false,
   );
 }
 
@@ -337,6 +357,23 @@ class HttpChatApi
   Future<void> removeCredential(String provider) async {
     await _json('DELETE', '/v1/providers/$provider/credential');
     if (provider == 'gemini') _cloudModel = null;
+  }
+
+  @override
+  Future<Uri> startBillingCheck() async {
+    final data = await _json(
+      'POST',
+      '/v1/providers/gemini/billing/checks',
+    ) as Map<String, dynamic>;
+    final url = Uri.tryParse(data['authorization_url'] as String? ?? '');
+    // Only ever open Google's own sign-in page.
+    if (url == null ||
+        url.scheme != 'https' ||
+        url.host != 'accounts.google.com' ||
+        url.hasPort && url.port != 443) {
+      throw const ApiFailure('server');
+    }
+    return url;
   }
 
   @override

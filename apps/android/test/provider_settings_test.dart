@@ -1,3 +1,4 @@
+import 'package:avenelle/actions/action_engine.dart';
 import 'package:avenelle/chat_api.dart';
 import 'package:avenelle/provider_settings.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,23 +14,39 @@ const mock = ProviderStatus(
   dailyRequests: 50,
 );
 
-ProviderStatus gemini({required bool stored, required bool available}) =>
-    ProviderStatus(
-      id: 'gemini',
-      target: 'cloud',
-      textStreaming: true,
-      model: 'gemini-3.1-flash-lite',
-      eligibility: available ? 'available' : 'disabled',
-      credentialConfigured: stored,
-      dailyRequests: available ? 50 : null,
-      freeTierAttested: available,
-    );
+ProviderStatus gemini({
+  required bool stored,
+  required bool available,
+  String? billing,
+  bool checkable = false,
+}) => ProviderStatus(
+  id: 'gemini',
+  target: 'cloud',
+  textStreaming: true,
+  model: 'gemini-3.1-flash-lite',
+  eligibility: available ? 'available' : 'disabled',
+  credentialConfigured: stored,
+  dailyRequests: available ? 50 : null,
+  freeTierAttested: available,
+  billingStatus: billing,
+  billingCheckedAt: billing == null ? null : DateTime.utc(2026, 12, 18, 10),
+  billingCheckAvailable: checkable,
+);
 
 class TestProviderStatusApi implements ProviderStatusApi {
-  TestProviderStatusApi({this.stored = true, this.attested = false});
+  TestProviderStatusApi({
+    this.stored = true,
+    this.attested = false,
+    this.billing,
+    this.checkable = false,
+  });
 
   bool stored;
   bool attested;
+  String? billing;
+  bool checkable;
+  bool failStart = false;
+  int loads = 0;
   final saved = <(String, String, bool)>[];
   final removed = <String>[];
 
@@ -37,9 +54,25 @@ class TestProviderStatusApi implements ProviderStatusApi {
   String? cloudModel;
 
   @override
-  Future<List<ProviderStatus>> providers() async => [
+  Future<Uri> startBillingCheck() async {
+    if (failStart) throw const ApiFailure('server');
+    return Uri.parse('https://accounts.google.com/o/oauth2/v2/auth?state=s');
+  }
+
+  @override
+  Future<List<ProviderStatus>> providers() async {
+    loads++;
+    return _statuses();
+  }
+
+  List<ProviderStatus> _statuses() => [
     mock,
-    gemini(stored: stored, available: stored && attested),
+    gemini(
+      stored: stored,
+      available: stored && attested && billing != 'billed',
+      billing: billing,
+      checkable: checkable,
+    ),
     const ProviderStatus(
       id: 'openrouter',
       target: 'cloud',
@@ -71,10 +104,22 @@ class TestProviderStatusApi implements ProviderStatusApi {
   }
 }
 
+class FakeBrowser implements DeviceActions {
+  final opened = <ActionData>[];
+
+  @override
+  Future<Object?> invoke(String operation, ActionData arguments) async {
+    expect(operation, 'web.open');
+    opened.add(arguments);
+    return 'handoff';
+  }
+}
+
 Future<void> show(
   WidgetTester tester,
   ProviderStatusApi api, {
   bool arabic = false,
+  DeviceActions? browser,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -82,7 +127,7 @@ Future<void> show(
         body: Directionality(
           textDirection: arabic ? TextDirection.rtl : TextDirection.ltr,
           child: SingleChildScrollView(
-            child: ProviderSettings(api: api, arabic: arabic),
+            child: ProviderSettings(api: api, arabic: arabic, browser: browser),
           ),
         ),
       ),
@@ -169,5 +214,53 @@ void main() {
     final stale = TestProviderStatusApi()..cloudModel = 'gemini-3.1-flash-lite';
     await show(tester, stale);
     expect(stale.cloudModel, isNull);
+  });
+
+  testWidgets('billing check opens Google and shows the result', (
+    tester,
+  ) async {
+    final api = TestProviderStatusApi(attested: true, checkable: true);
+    final browser = FakeBrowser();
+    await show(tester, api, browser: browser);
+    expect(find.text('Billing not verified by Google yet.'), findsOneWidget);
+    await tester.tap(find.text('Verify billing with Google'));
+    await tester.pumpAndSettle();
+    expect(browser.opened.single, {
+      'target': 'https://accounts.google.com/o/oauth2/v2/auth?state=s',
+    });
+    expect(find.textContaining('Finish signing in'), findsOneWidget);
+
+    api.billing = 'free';
+    final before = api.loads;
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(api.loads, greaterThan(before));
+    expect(find.textContaining('Google verified: no billing'), findsOneWidget);
+    expect(find.textContaining('(2026-12-18)'), findsOneWidget);
+  });
+
+  testWidgets('a billed project turns Gemini off and failures are shown', (
+    tester,
+  ) async {
+    final api = TestProviderStatusApi(
+      attested: true,
+      billing: 'billed',
+      checkable: true,
+    )..cloudModel = 'gemini-3.1-flash-lite';
+    final browser = FakeBrowser();
+    await show(tester, api, browser: browser);
+    expect(find.textContaining('Gemini is off'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(api.cloudModel, isNull);
+
+    api.failStart = true;
+    await tester.tap(find.text('Verify billing with Google'));
+    await tester.pumpAndSettle();
+    expect(browser.opened, isEmpty);
+    expect(
+      find.text('Could not start the Google check. Try again.'),
+      findsOneWidget,
+    );
   });
 }
