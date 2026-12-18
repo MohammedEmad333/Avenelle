@@ -3,7 +3,7 @@
   "info": {
     "title": "Avenelle API",
     "description": "Independent backend for the Avenelle Android companion.",
-    "version": "0.7.0"
+    "version": "0.8.0"
   },
   "paths": {
     "/v1/auth/register": {
@@ -1176,6 +1176,32 @@
         }
       }
     },
+    "/v1/providers/gemini/billing/checks": {
+      "post": {
+        "tags": [
+          "providers"
+        ],
+        "summary": "Start",
+        "operationId": "start_v1_providers_gemini_billing_checks_post",
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingCheckStart"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/voice/sessions": {
       "post": {
         "tags": [
@@ -2056,6 +2082,24 @@
         ],
         "title": "Account"
       },
+      "BillingCheckStart": {
+        "properties": {
+          "authorization_url": {
+            "type": "string",
+            "title": "Authorization Url"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In"
+          }
+        },
+        "type": "object",
+        "required": [
+          "authorization_url",
+          "expires_in"
+        ],
+        "title": "BillingCheckStart"
+      },
       "Capability": {
         "properties": {
           "model": {
@@ -2584,6 +2628,38 @@
           "free_tier_attested": {
             "type": "boolean",
             "title": "Free Tier Attested"
+          },
+          "billing_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "free",
+                  "billed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Status"
+          },
+          "billing_checked_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Billing Checked At"
+          },
+          "billing_check_available": {
+            "type": "boolean",
+            "title": "Billing Check Available",
+            "default": false
           },
           "daily_requests": {
             "anyOf": [

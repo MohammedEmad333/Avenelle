@@ -56,7 +56,27 @@ provider_credentials = Table(
     Column("revision", Uuid, nullable=False),
     Column("sealed", LargeBinary, nullable=False),
     Column("free_tier_attested", Boolean, nullable=False, server_default=false()),
+    Column("billing_status", String(8)),
+    Column("billing_checked_at", DateTime(timezone=True)),
     CheckConstraint(
         "provider IN ('gemini', 'openrouter')", name="ck_provider_credentials_provider"
     ),
+    CheckConstraint(
+        "billing_status IS NULL OR billing_status IN ('free', 'billed')",
+        name="ck_provider_credentials_billing_status",
+    ),
+)
+google_billing_checks = Table(
+    "google_billing_checks",
+    metadata,
+    Column("state_digest", LargeBinary(32), primary_key=True),
+    Column(
+        "account_id",
+        Uuid,
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        nullable=False,
+    ),
+    Column("credential_revision", Uuid, nullable=False),
+    Column("verifier", String(128), nullable=False),
+    Column("expires_at", DateTime(timezone=True), nullable=False),
 )

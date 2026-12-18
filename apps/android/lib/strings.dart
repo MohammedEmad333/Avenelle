@@ -132,6 +132,30 @@ const _translations = <String, (String, String)>{
     'This key belongs to a Google project with no billing account, so Avenelle can only use the free tier.',
     'هذا المفتاح تابع لمشروع Google بلا حساب فوترة، لذلك لا يستخدم Avenelle إلا المستوى المجاني.',
   ),
+  'billingVerify': (
+    'Verify billing with Google',
+    'التحقق من الفوترة عبر Google',
+  ),
+  'billingUnchecked': (
+    'Billing not verified by Google yet.',
+    'لم تتحقق Google من الفوترة بعد.',
+  ),
+  'billingFree': (
+    'Google verified: no billing on this key\'s project',
+    'تحققت Google: لا فوترة على مشروع هذا المفتاح',
+  ),
+  'billingBilled': (
+    'Google reports billing on this key\'s project. Gemini is off.',
+    'تشير Google إلى وجود فوترة على مشروع هذا المفتاح. Gemini متوقف.',
+  ),
+  'billingCheckOpened': (
+    'Finish signing in to Google in the browser, then return here.',
+    'أكمل تسجيل الدخول إلى Google في المتصفح، ثم عُد إلى هنا.',
+  ),
+  'billingCheckFailed': (
+    'Could not start the Google check. Try again.',
+    'تعذّر بدء التحقق عبر Google. حاول مجددًا.',
+  ),
   'cancel': ('Cancel', 'إلغاء'),
   'save': ('Save', 'حفظ'),
   'memoryTitle': ('Memory', 'الذاكرة'),

@@ -1,6 +1,6 @@
 # Android cloud provider validation
 
-**Status:** Initial owner smoke test passed; the remaining cases are pending. Record device, Android version, build SHA, APK SHA-256, backend commit and results. Use synthetic accounts and messages. Never record or paste a provider key.
+**Status:** PRV-01 and PRV-08 passed; the remaining cases are pending. Record device, Android version, build SHA, APK SHA-256, backend commit and results. Use synthetic accounts and messages. Never record or paste a provider key.
 
 Automated coverage: backend tests for attestation, consent, allowlist, account isolation, memory refusal, quota redaction and streaming through a fake Gemini transport; Flutter tests for the key dialog, opt-in switch, stale-choice reset and request bodies for mock, cloud and voice turns. Physical cases verify the real Google route and the user-visible flow.
 
@@ -13,6 +13,7 @@ Automated coverage: backend tests for attestation, consent, allowlist, account i
 | PRV-05 Voice and memory isolation | With Gemini on, run a voice conversation turn and enable memory for a chat. | Voice turns use the mock provider; no memory reaches Gemini. | Pending |
 | PRV-06 Arabic RTL and dialect | In Arabic, send a Palestinian-dialect message and review the settings layout. | Layout stays usable in RTL; the reply follows the user's dialect. Record any gendered second-person forms. | Pending |
 | PRV-07 Provider failure | Exhaust or revoke the key at Google, then send a message. | The app shows a generic generation failure; no key or vendor error text appears. | Pending |
+| PRV-08 Google billing check | With the billing check configured, tap Verify billing with Google, sign in with the account that owns the key's project and grant both read-only scopes, then return to Avenelle. | Google sign-in opens in the browser; the result page names the outcome; on return, settings show the verification date, or that Gemini is off for a billed project. | Pass (2026-12-18, see record) |
 
 ## 2026-12-18 owner smoke test
 
@@ -21,3 +22,11 @@ On Xiaomi 2201116SC / Android 13 (API 33), the owner installed a debug APK built
 The previously installed debug build was signed with a different key, so Android refused the update. The owner chose to uninstall it, which removed that install's on-device data.
 
 The owner registered a synthetic development account, saved a Gemini key with the no-billing attestation, turned on Gemini for typed chat and confirmed that Gemini replied. The API log showed registration (204), login (200), provider status reads (200), the credential write (204) and two typed-chat generations (200), with no errors or tracebacks. This records PRV-01 only. Disclosure wording, RTL, voice and memory isolation, removal and failure handling were not separately checked.
+
+## 2026-12-18 Google billing check
+
+On the same device, a debug APK built from `feat/google-billing-check` commit `bd1d65c38ca51166bbc7aed944d6e72b8e28275e` (APK SHA-256 `de7a5074b5205744c8c6e86b87597546f60fbc516ac522e4e74699e141d8d974`) was installed as an update, keeping app data. The local development API ran the same commit with migration `0007_google_billing_check` and a Web OAuth client in testing mode, with redirect URI `http://127.0.0.1:8000/v1/providers/gemini/billing/callback`.
+
+A new synthetic account held the owner's attested Gemini key. Settings showed "Billing not verified by Google yet." Tapping Verify billing with Google opened Chrome at `accounts.google.com`. The owner signed in and granted both read-only scopes. The callback returned 200, the result page said the key's project has no billing, and the API recorded `billing_status=free`. On return to Avenelle, settings showed "Google verified: no billing on this key's project (2026-12-18)". This records PRV-08 for the free outcome only; the billed outcome and a cancelled consent were not checked on the device.
+
+The run found two defects, both fixed in `937f707` before merge. The uvicorn access log recorded the callback's one-time `code` and `state`; they are now redacted, which was confirmed on the live server. The sign-in notice also stayed visible after the result arrived; it now clears when the app resumes. The consent screen named the OAuth client's existing project, "NOVA AI"; Avenelle needs its own client or consent-screen name before users outside the test list sign in.

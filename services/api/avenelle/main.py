@@ -16,6 +16,8 @@ from avenelle.chat import router as chat_router
 from avenelle.chat_schema import conversations, generations, messages, voice_sessions
 from avenelle.config import Settings
 from avenelle.database import make_engine
+from avenelle.google_billing import GoogleOAuthSettings, RedactCallbackQuery
+from avenelle.google_billing import router as billing_router
 from avenelle.inference import MockProvider, Registry
 from avenelle.memory import router as memory_router
 from avenelle.memory_body import MemoryBodyLimit
@@ -24,10 +26,17 @@ from avenelle.memory_store import MemoryVault, MockProposalEngine
 from avenelle.provider_adapters import TextAdapter
 from avenelle.provider_credentials import CredentialVault
 from avenelle.provider_credentials import router as provider_router
-from avenelle.schema import accounts, provider_credentials, rate_limits, sessions
+from avenelle.schema import (
+    accounts,
+    google_billing_checks,
+    provider_credentials,
+    rate_limits,
+    sessions,
+)
 from avenelle.voice_sessions import router as voice_router
 
 logger = logging.getLogger(__name__)
+logging.getLogger("uvicorn.access").addFilter(RedactCallbackQuery())
 
 
 @asynccontextmanager
@@ -46,6 +55,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.engine = engine
     app.state.models = Registry([MockProvider()])
     app.state.cloud_adapter = TextAdapter("gemini")
+    app.state.google_oauth = GoogleOAuthSettings.from_env(
+        environ.get("AVENELLE_GOOGLE_OAUTH_FILE"),
+        environ.get("AVENELLE_PUBLIC_API_URL"),
+    )
+    app.state.google_transport = None
     try:
         yield
     finally:
@@ -54,13 +68,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Avenelle API",
-    version="0.7.0",
+    version="0.8.0",
     description="Independent backend for the Avenelle Android companion.",
     lifespan=lifespan,
 )
 app.include_router(router)
 app.include_router(chat_router)
 app.include_router(provider_router)
+app.include_router(billing_router)
 app.include_router(voice_router)
 app.include_router(memory_router)
 app.include_router(action_router)
@@ -119,7 +134,7 @@ def ready(request: Request, response: Response) -> dict[str, str]:
             revision = connection.scalar(
                 text("SELECT version_num FROM alembic_version")
             )
-            if revision == "0006_provider_free_tier":
+            if revision == "0007_google_billing_check":
                 for table in (
                     accounts,
                     sessions,
@@ -128,6 +143,7 @@ def ready(request: Request, response: Response) -> dict[str, str]:
                     messages,
                     generations,
                     provider_credentials,
+                    google_billing_checks,
                     voice_sessions,
                     memories,
                     memory_operations,

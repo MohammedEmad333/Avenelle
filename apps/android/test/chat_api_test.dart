@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   late HttpServer server;
   late List<(String, String, Map<String, dynamic>?)> requests;
+  var authorizationUrl = '';
 
   setUp(() async {
     requests = [];
@@ -28,6 +29,15 @@ void main() {
         response.write(
           'event: started\ndata: {"id":"x","model":"m"}\n\n'
           'event: done\ndata: {"status":"completed"}\n\n',
+        );
+      } else if (request.uri.path == '/v1/providers/gemini/billing/checks') {
+        response.statusCode = HttpStatus.created;
+        response.headers.contentType = ContentType.json;
+        response.write(
+          jsonEncode({
+            'authorization_url': authorizationUrl,
+            'expires_in': 600,
+          }),
         );
       } else if (request.uri.path.startsWith('/v1/voice/')) {
         response.headers.contentType = ContentType.json;
@@ -88,5 +98,22 @@ void main() {
     api.cloudModel = 'gemini-3.1-flash-lite';
     await api.logout();
     expect(api.cloudModel, isNull);
+  });
+
+  test('billing checks only open Google sign-in', () async {
+    final api = HttpChatApi(Uri.parse('http://127.0.0.1:${server.port}'));
+    await api.authenticate('a@example.com', 'x' * 16, register: false);
+    authorizationUrl = 'https://accounts.google.com/o/oauth2/v2/auth?state=s';
+    expect((await api.startBillingCheck()).toString(), authorizationUrl);
+    for (final unsafe in [
+      'http://accounts.google.com/o/oauth2/v2/auth',
+      'https://accounts.google.com.example.com/auth',
+      'https://example.com/auth',
+      'https://accounts.google.com:8443/auth',
+      'not a url',
+    ]) {
+      authorizationUrl = unsafe;
+      await expectLater(api.startBillingCheck(), throwsA(isA<ApiFailure>()));
+    }
   });
 }

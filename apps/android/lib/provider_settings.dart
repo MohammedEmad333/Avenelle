@@ -1,24 +1,78 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'actions/action_engine.dart';
 import 'chat_api.dart';
 import 'strings.dart';
 
 class ProviderSettings extends StatefulWidget {
-  const ProviderSettings({super.key, required this.api, required this.arabic});
+  const ProviderSettings({
+    super.key,
+    required this.api,
+    required this.arabic,
+    this.browser,
+  });
 
   final ProviderStatusApi api;
   final bool arabic;
+
+  /// Opens Google sign-in; defaults to the Android HTTPS handoff bridge.
+  final DeviceActions? browser;
 
   @override
   State<ProviderSettings> createState() => _ProviderSettingsState();
 }
 
-class _ProviderSettingsState extends State<ProviderSettings> {
+class _ProviderSettingsState extends State<ProviderSettings>
+    with WidgetsBindingObserver {
   late Future<List<ProviderStatus>> _providers = _load();
   bool _busy = false;
   String? _error;
+  String? _notice;
 
   String tr(String key) => label(key, widget.arabic);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // The Google check finishes in the browser; refresh when the user returns.
+    if (state == AppLifecycleState.resumed && !_busy) {
+      // A block body: setState must not return the Future.
+      setState(() {
+        _notice = null;
+        _providers = _load();
+      });
+    }
+  }
+
+  Future<void> _verifyBilling() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      final url = await widget.api.startBillingCheck();
+      await (widget.browser ?? AndroidDeviceActions()).invoke('web.open', {
+        'target': url.toString(),
+      });
+      _notice = tr('billingCheckOpened');
+    } on Exception {
+      _error = tr('billingCheckFailed');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   void didUpdateWidget(ProviderSettings oldWidget) {
@@ -179,6 +233,12 @@ class _ProviderSettingsState extends State<ProviderSettings> {
               ),
               if (provider.dailyRequests case final int limit)
                 Text('${tr('providerDailyLimit')} $limit'),
+              if (provider.credentialConfigured)
+                Text(switch (provider.billingStatus) {
+                  'free' => '${tr('billingFree')} ${_day(provider)}',
+                  'billed' => tr('billingBilled'),
+                  _ => tr('billingUnchecked'),
+                }),
             ],
           ),
         ),
@@ -205,6 +265,11 @@ class _ProviderSettingsState extends State<ProviderSettings> {
                 ),
               ),
             ),
+            if (provider.billingCheckAvailable)
+              OutlinedButton(
+                onPressed: _busy ? null : _verifyBilling,
+                child: Text(tr('billingVerify')),
+              ),
             if (provider.credentialConfigured)
               TextButton(
                 onPressed: _busy
@@ -214,8 +279,16 @@ class _ProviderSettingsState extends State<ProviderSettings> {
               ),
           ],
         ),
+        if (_notice case final String notice) Text(notice),
       ],
     );
+  }
+
+  String _day(ProviderStatus provider) {
+    final at = provider.billingCheckedAt?.toLocal();
+    if (at == null) return '';
+    String two(int value) => value.toString().padLeft(2, '0');
+    return '(${at.year}-${two(at.month)}-${two(at.day)})';
   }
 }
 

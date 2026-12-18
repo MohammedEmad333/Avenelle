@@ -31,7 +31,7 @@ def test_api_operates_with_documented_runtime_role(
         )
         connection.exec_driver_sql(f"GRANT SELECT, INSERT ON messages TO {role}")
         connection.exec_driver_sql(
-            f"GRANT SELECT, INSERT, UPDATE, DELETE ON provider_credentials, voice_sessions, memories, memory_operations, memory_settings TO {role}"
+            f"GRANT SELECT, INSERT, UPDATE, DELETE ON provider_credentials, google_billing_checks, voice_sessions, memories, memory_operations, memory_settings TO {role}"
         )
 
     @event.listens_for(runtime_engine, "connect")
