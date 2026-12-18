@@ -1,4 +1,5 @@
 from sqlalchemy import (
+    Boolean,
     CheckConstraint,
     Column,
     DateTime,
@@ -9,6 +10,7 @@ from sqlalchemy import (
     String,
     Table,
     Uuid,
+    false,
 )
 
 metadata = MetaData()
@@ -53,6 +55,7 @@ provider_credentials = Table(
     Column("provider", String(16), primary_key=True),
     Column("revision", Uuid, nullable=False),
     Column("sealed", LargeBinary, nullable=False),
+    Column("free_tier_attested", Boolean, nullable=False, server_default=false()),
     CheckConstraint(
         "provider IN ('gemini', 'openrouter')", name="ck_provider_credentials_provider"
     ),

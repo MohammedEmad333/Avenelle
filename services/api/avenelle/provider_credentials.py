@@ -13,7 +13,11 @@ from sqlalchemy.dialects.postgresql import insert
 
 from avenelle.auth import owner_for_session, session_digest, throttle
 from avenelle.chat_store import DAILY_GENERATIONS
-from avenelle.provider_adapters import ProviderName
+from avenelle.provider_adapters import (
+    DEFAULT_GEMINI_MODEL,
+    ProviderName,
+    gemini_route_available,
+)
 from avenelle.schema import provider_credentials as credentials
 
 router = APIRouter(prefix="/v1/providers", tags=["providers"])
@@ -65,6 +69,9 @@ class CredentialVault:
 class CredentialInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     key: Annotated[SecretStr, Field(min_length=8, max_length=512)]
+    # The owner confirms the key's project has no billing account. Replacing the
+    # key creates a new revision, so the attestation never carries over.
+    free_tier_attested: bool = Field(default=False, strict=True)
 
 
 class ProviderStatus(BaseModel):
@@ -73,7 +80,8 @@ class ProviderStatus(BaseModel):
     text_streaming: bool
     model: str | None
     credential_configured: bool
-    eligibility: Literal["mock", "disabled"]
+    eligibility: Literal["mock", "available", "disabled"]
+    free_tier_attested: bool
     daily_requests: int | None
 
 
@@ -86,11 +94,18 @@ def status(request: Request, digest: Digest) -> list[ProviderStatus]:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest).id
     with engine.connect() as connection:
-        stored = set(
-            connection.scalars(
-                select(credentials.c.provider).where(credentials.c.account_id == owner)
+        stored = {
+            row.provider: row.free_tier_attested
+            for row in connection.execute(
+                select(credentials.c.provider, credentials.c.free_tier_attested).where(
+                    credentials.c.account_id == owner
+                )
             )
-        )
+        }
+    vault = request.app.state.credential_vault
+    gemini_ready = gemini_route_available(
+        vault is not None, "gemini" in stored, stored.get("gemini") is True
+    )
     return [
         ProviderStatus(
             id="mock",
@@ -99,20 +114,29 @@ def status(request: Request, digest: Digest) -> list[ProviderStatus]:
             model="avenelle-mock",
             credential_configured=False,
             eligibility="mock",
+            free_tier_attested=False,
             daily_requests=DAILY_GENERATIONS,
         ),
-        *[
-            ProviderStatus(
-                id=name,
-                target="cloud",
-                text_streaming=True,
-                model=None,
-                credential_configured=name in stored,
-                eligibility="disabled",
-                daily_requests=None,
-            )
-            for name in ("gemini", "openrouter")
-        ],
+        ProviderStatus(
+            id="gemini",
+            target="cloud",
+            text_streaming=True,
+            model=DEFAULT_GEMINI_MODEL,
+            credential_configured="gemini" in stored,
+            eligibility="available" if gemini_ready else "disabled",
+            free_tier_attested=stored.get("gemini") is True,
+            daily_requests=DAILY_GENERATIONS if gemini_ready else None,
+        ),
+        ProviderStatus(
+            id="openrouter",
+            target="cloud",
+            text_streaming=True,
+            model=None,
+            credential_configured="openrouter" in stored,
+            eligibility="disabled",
+            free_tier_attested=False,
+            daily_requests=None,
+        ),
     ]
 
 
@@ -129,17 +153,27 @@ def replace(
     key = data.key.get_secret_value()
     if not key.isascii() or any(not 33 <= ord(char) <= 126 for char in key):
         raise HTTPException(422, "Invalid request")
+    # Only Gemini has an owner-attested free-tier route.
+    attested = provider == "gemini" and data.free_tier_attested
     revision = uuid4()
     sealed = vault.seal(owner, provider, revision, key)
     with state.engine.begin() as connection:
         connection.execute(
             insert(credentials)
             .values(
-                account_id=owner, provider=provider, revision=revision, sealed=sealed
+                account_id=owner,
+                provider=provider,
+                revision=revision,
+                sealed=sealed,
+                free_tier_attested=attested,
             )
             .on_conflict_do_update(
                 index_elements=[credentials.c.account_id, credentials.c.provider],
-                set_={"revision": revision, "sealed": sealed},
+                set_={
+                    "revision": revision,
+                    "sealed": sealed,
+                    "free_tier_attested": attested,
+                },
             )
         )
     return Response(status_code=204)

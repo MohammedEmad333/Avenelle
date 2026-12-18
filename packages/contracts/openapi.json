@@ -3,7 +3,7 @@
   "info": {
     "title": "Avenelle API",
     "description": "Independent backend for the Avenelle Android companion.",
-    "version": "0.6.0"
+    "version": "0.7.0"
   },
   "paths": {
     "/v1/auth/register": {
@@ -2169,6 +2169,11 @@
             "format": "password",
             "title": "Key",
             "writeOnly": true
+          },
+          "free_tier_attested": {
+            "type": "boolean",
+            "title": "Free Tier Attested",
+            "default": false
           }
         },
         "additionalProperties": false,
@@ -2571,9 +2576,14 @@
             "type": "string",
             "enum": [
               "mock",
+              "available",
               "disabled"
             ],
             "title": "Eligibility"
+          },
+          "free_tier_attested": {
+            "type": "boolean",
+            "title": "Free Tier Attested"
           },
           "daily_requests": {
             "anyOf": [
@@ -2595,6 +2605,7 @@
           "model",
           "credential_configured",
           "eligibility",
+          "free_tier_attested",
           "daily_requests"
         ],
         "title": "ProviderStatus"
