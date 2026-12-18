@@ -16,6 +16,7 @@ Accepted decisions are historical records. Do not silently rewrite an accepted d
 | [0008](0008-flutter-avatar-rendering.md) | Flutter avatar rendering | Accepted |
 | [0009](0009-android-action-engine.md) | Controlled Android action execution | Accepted |
 | [0010](0010-owner-attested-gemini-free-tier.md) | Owner-attested Gemini free-tier text route | Proposed |
+| [0011](0011-google-oauth-billing-verification.md) | Google OAuth billing verification for Gemini keys | Proposed |
 
 ## Status definitions
 
