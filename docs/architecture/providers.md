@@ -11,7 +11,7 @@ Verified against vendor documentation on 2026-12-09. Actual availability depends
 
 ## Selection and availability
 
-Gemini and OpenRouter have fixed-origin text adapters and model catalog parsers. The app only registers the mock provider. An adapter can produce a stream through the existing inference contract in mock transport tests. An operator policy that verifies plan and pricing, refreshes evidence, confirms credential ownership and privacy, and authorizes sending user text is required before registering any real route.
+Gemini and OpenRouter have fixed-origin text adapters and model catalog parsers. The app registers the mock provider and, per request, the owner-attested Gemini free-tier route described in [ADR 0010](../adr/0010-owner-attested-gemini-free-tier.md). OpenRouter remains disabled. An adapter can produce a stream through the existing inference contract in mock transport tests. An operator policy that verifies plan and pricing, refreshes evidence, confirms credential ownership and privacy, and authorizes sending user text is required before registering any real route.
 
 Gemini's catalog does not prove a free project. Google API key ownership and the project billing state must be independently verified using an approved Google authorization flow. OpenRouter requires fresh proof for the exact model, credential revision and endpoint. The catalog must report explicit zero prices, a free variant, and text input/output. The request pins an upstream, disallows provider fallback, excludes optional plugins, and caps prompt, completion and per-request prices at zero.
 
