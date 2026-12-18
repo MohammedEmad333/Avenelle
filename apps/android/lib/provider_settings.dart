@@ -49,6 +49,7 @@ class _ProviderSettingsState extends State<ProviderSettings>
     if (state == AppLifecycleState.resumed && !_busy) {
       // A block body: setState must not return the Future.
       setState(() {
+        _notice = null;
         _providers = _load();
       });
     }

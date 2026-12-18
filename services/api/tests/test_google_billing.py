@@ -278,3 +278,29 @@ def test_state_digest_is_stable_and_domain_separated():
     assert state_digest("a") == state_digest("a") != state_digest("b")
     assert state_digest("a") != sha256(b"a").digest()
     assert json.dumps(SCOPES)
+
+
+def test_access_log_redacts_the_callback_query():
+    import logging
+
+    from avenelle.google_billing import CALLBACK_PATH, RedactCallbackQuery
+
+    def record(path):
+        return logging.LogRecord(
+            "uvicorn.access",
+            logging.INFO,
+            "",
+            0,
+            '%s - "%s %s HTTP/%s" %d',
+            ("127.0.0.1:1", "GET", path, "1.1", 200),
+            None,
+        )
+
+    secret = record(CALLBACK_PATH + "?state=s3cret&code=c0de")
+    assert RedactCallbackQuery().filter(secret)
+    assert "s3cret" not in secret.getMessage()
+    assert "c0de" not in secret.getMessage()
+    assert CALLBACK_PATH + "?[redacted]" in secret.getMessage()
+    other = record("/v1/providers?x=1")
+    RedactCallbackQuery().filter(other)
+    assert "/v1/providers?x=1" in other.getMessage()

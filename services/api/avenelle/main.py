@@ -16,7 +16,7 @@ from avenelle.chat import router as chat_router
 from avenelle.chat_schema import conversations, generations, messages, voice_sessions
 from avenelle.config import Settings
 from avenelle.database import make_engine
-from avenelle.google_billing import GoogleOAuthSettings
+from avenelle.google_billing import GoogleOAuthSettings, RedactCallbackQuery
 from avenelle.google_billing import router as billing_router
 from avenelle.inference import MockProvider, Registry
 from avenelle.memory import router as memory_router
@@ -36,6 +36,7 @@ from avenelle.schema import (
 from avenelle.voice_sessions import router as voice_router
 
 logger = logging.getLogger(__name__)
+logging.getLogger("uvicorn.access").addFilter(RedactCallbackQuery())
 
 
 @asynccontextmanager

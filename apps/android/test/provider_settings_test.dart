@@ -238,6 +238,7 @@ void main() {
     expect(api.loads, greaterThan(before));
     expect(find.textContaining('Google verified: no billing'), findsOneWidget);
     expect(find.textContaining('(2026-12-18)'), findsOneWidget);
+    expect(find.textContaining('Finish signing in'), findsNothing);
   });
 
   testWidgets('a billed project turns Gemini off and failures are shown', (

@@ -6,6 +6,7 @@ that project's billing information. Tokens are used once and never stored.
 """
 
 import asyncio
+import logging
 import re
 from base64 import urlsafe_b64encode
 from dataclasses import dataclass, field
@@ -352,3 +353,18 @@ async def callback(
     except BillingCheckFailure:
         return page("failed", 502)
     return page(status)
+
+
+class RedactCallbackQuery(logging.Filter):
+    """Keep Google's one-time code and state out of server access logs."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        args = record.args
+        if (
+            isinstance(args, tuple)
+            and len(args) >= 3
+            and isinstance(args[2], str)
+            and args[2].startswith(CALLBACK_PATH + "?")
+        ):
+            record.args = (*args[:2], CALLBACK_PATH + "?[redacted]", *args[3:])
+        return True
