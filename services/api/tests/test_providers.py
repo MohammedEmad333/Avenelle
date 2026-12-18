@@ -192,7 +192,9 @@ def test_gemini_uses_verified_model_without_router_options():
         assert request.headers["Authorization"] == "Bearer synthetic"
         payload = json.loads(request.content)
         assert payload["model"] == model.id
-        assert payload["max_tokens"] == 512
+        assert payload["max_tokens"] == 1024
+        system = payload["messages"][0]
+        assert system["role"] == "system" and "gender is unknown" in system["content"]
         assert "provider" not in payload and "tools" not in payload
         return json_stream(DELTA + END)
 

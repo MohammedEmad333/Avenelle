@@ -1,0 +1,162 @@
+import json
+from secrets import token_bytes
+from uuid import uuid4
+
+import httpx2
+from fastapi.testclient import TestClient
+
+from avenelle.main import app
+from avenelle.provider_adapters import DEFAULT_GEMINI_MODEL, TextAdapter
+from avenelle.provider_credentials import CredentialVault
+
+GEMINI = "/v1/providers/gemini/credential"
+STREAM = (
+    b'data: {"choices":[{"delta":{"content":"Hello"}}]}\n\n'
+    b'data: {"choices":[{"delta":{"content":" there"}}]}\n\n'
+    b"data: [DONE]\n\n"
+)
+
+
+def sign_in(client: TestClient, name: str) -> dict[str, str]:
+    credentials = {"email": f"{name}-{uuid4()}@example.com", "password": "x" * 16}
+    assert client.post("/v1/auth/register", json=credentials).status_code == 204
+    token = client.post("/v1/auth/login", json=credentials).json()["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
+def gemini_status(client: TestClient, headers: dict[str, str]) -> dict:
+    return next(
+        row
+        for row in client.get("/v1/providers", headers=headers).json()
+        if row["id"] == "gemini"
+    )
+
+
+def turn(client, headers, chat, **overrides):
+    body = {
+        "id": str(uuid4()),
+        "message": "Synthetic question",
+        "target": "cloud",
+        "allow_cloud": True,
+        "model": DEFAULT_GEMINI_MODEL,
+    } | overrides
+    return client.post(
+        f"/v1/chat/conversations/{chat}/generations", headers=headers, json=body
+    )
+
+
+def events(body: str) -> list[tuple[str, dict]]:
+    parsed = []
+    for block in body.strip().split("\n\n"):
+        kind, data = block.split("\n", 1)
+        parsed.append((kind.removeprefix("event: "), json.loads(data[6:])))
+    return parsed
+
+
+def fake_gemini(monkeypatch, seen: list[httpx2.Request], status: int = 200) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        if status != 200:
+            return httpx2.Response(status, content=b'{"error":"synthetic"}')
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, content=STREAM
+        )
+
+    adapter = TextAdapter("gemini", transport=httpx2.MockTransport(handler))
+    monkeypatch.setattr(app.state, "cloud_adapter", adapter)
+
+
+def test_gemini_route_requires_attested_key_consent_and_free_model(client, monkeypatch):
+    monkeypatch.setattr(app.state, "credential_vault", CredentialVault(token_bytes(32)))
+    seen: list[httpx2.Request] = []
+    fake_gemini(monkeypatch, seen)
+    alice = sign_in(client, "alice")
+    bob = sign_in(client, "bob")
+    chat = client.post(
+        "/v1/chat/conversations", headers=alice, json={"title": "Test"}
+    ).json()["id"]
+
+    assert gemini_status(client, alice)["eligibility"] == "disabled"
+    key = "synthetic-gemini-value"
+    assert client.put(GEMINI, headers=alice, json={"key": key}).status_code == 204
+    status = gemini_status(client, alice)
+    assert status["credential_configured"] is True
+    assert status["free_tier_attested"] is False
+    assert status["eligibility"] == "disabled"
+    assert turn(client, alice, chat).status_code == 403
+
+    attested = {"key": key, "free_tier_attested": True}
+    assert client.put(GEMINI, headers=alice, json=attested).status_code == 204
+    status = gemini_status(client, alice)
+    assert status["eligibility"] == "available"
+    assert status["model"] == DEFAULT_GEMINI_MODEL
+    assert status["free_tier_attested"] is True
+    assert gemini_status(client, bob)["eligibility"] == "disabled"
+
+    assert turn(client, alice, chat, allow_cloud=False).status_code == 403
+    assert turn(client, alice, chat, model="gemini-3.1-pro").status_code == 403
+    assert turn(client, alice, chat, allow_memory=True).status_code == 403
+    bob_chat = client.post(
+        "/v1/chat/conversations", headers=bob, json={"title": "Bob"}
+    ).json()["id"]
+    assert turn(client, bob, bob_chat).status_code == 403
+    assert seen == []
+
+    response = turn(client, alice, chat)
+    assert response.status_code == 200
+    assert events(response.text) == [
+        (
+            "started",
+            {"id": events(response.text)[0][1]["id"], "model": DEFAULT_GEMINI_MODEL},
+        ),
+        ("delta", {"text": "Hello"}),
+        ("delta", {"text": " there"}),
+        ("done", {"status": "completed"}),
+    ]
+    assert len(seen) == 1
+    assert seen[0].headers["Authorization"] == f"Bearer {key}"
+    assert json.loads(seen[0].content)["model"] == DEFAULT_GEMINI_MODEL
+    history = client.get(
+        f"/v1/chat/conversations/{chat}/messages", headers=alice
+    ).json()
+    assert [message["text"] for message in history][-1] == "Hello there"
+    usage = client.get("/v1/chat/usage", headers=alice).json()
+    assert usage["cost_micros"] == 0
+
+    # A replacement key starts a new revision without the attestation.
+    assert client.put(GEMINI, headers=alice, json={"key": key}).status_code == 204
+    assert gemini_status(client, alice)["eligibility"] == "disabled"
+    assert turn(client, alice, chat).status_code == 403
+    assert len(seen) == 1
+
+
+def test_attestation_is_ignored_for_openrouter_and_needs_storage(client, monkeypatch):
+    alice = sign_in(client, "carol")
+    attested = {"key": "synthetic-value", "free_tier_attested": True}
+    assert client.put(GEMINI, headers=alice, json=attested).status_code == 503
+    monkeypatch.setattr(app.state, "credential_vault", CredentialVault(token_bytes(32)))
+    path = "/v1/providers/openrouter/credential"
+    assert client.put(path, headers=alice, json=attested).status_code == 204
+    rows = {row["id"]: row for row in client.get("/v1/providers", headers=alice).json()}
+    assert rows["openrouter"]["free_tier_attested"] is False
+    assert rows["openrouter"]["eligibility"] == "disabled"
+    strict = {"key": "synthetic-value", "free_tier_attested": "true"}
+    assert client.put(GEMINI, headers=alice, json=strict).status_code == 422
+
+
+def test_upstream_quota_is_redacted_and_not_retried(client, monkeypatch):
+    monkeypatch.setattr(app.state, "credential_vault", CredentialVault(token_bytes(32)))
+    seen: list[httpx2.Request] = []
+    fake_gemini(monkeypatch, seen, status=429)
+    alice = sign_in(client, "dave")
+    key = "synthetic-gemini-secret"
+    attested = {"key": key, "free_tier_attested": True}
+    assert client.put(GEMINI, headers=alice, json=attested).status_code == 204
+    chat = client.post(
+        "/v1/chat/conversations", headers=alice, json={"title": "Test"}
+    ).json()["id"]
+    response = turn(client, alice, chat)
+    assert response.status_code == 200
+    assert events(response.text)[-1] == ("error", {"code": "generation_failed"})
+    assert key not in response.text and "synthetic" not in response.text
+    assert len(seen) == 1

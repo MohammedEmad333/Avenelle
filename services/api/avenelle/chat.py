@@ -13,7 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.engine import Engine
 
-from avenelle import chat_store
+from avenelle import chat_store, cloud_route
 from avenelle.auth import (
     ErrorResponse,
     owner_for_session,
@@ -290,10 +290,24 @@ def generate(
         data.target != Target.MOCK or data.allow_cloud
     ):
         raise HTTPException(403, "Voice routing is unavailable")
+    if data.target == Target.CLOUD and data.allow_memory:
+        # Sharing memory with an external provider needs its own consent flow.
+        raise HTTPException(403, "Memory is unavailable for cloud models")
+    state = request.app.state
     try:
-        provider = request.app.state.models.route(
-            data.model, data.target, RequestPolicy(data.allow_cloud)
-        )
+        if data.target == Target.CLOUD:
+            provider = cloud_route.resolve(
+                engine,
+                state.credential_vault,
+                owner.id,
+                data.model,
+                allow_cloud=data.allow_cloud,
+                adapter=state.cloud_adapter,
+            )
+        else:
+            provider = state.models.route(
+                data.model, data.target, RequestPolicy(data.allow_cloud)
+            )
     except RouteDenied:
         raise HTTPException(403, "Model or route is unavailable") from None
     turn = Turn(owner.id, conversation, data.id, digest, data.voice_session)

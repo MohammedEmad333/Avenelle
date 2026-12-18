@@ -22,6 +22,15 @@ MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,79}")
 MAX_CATALOG_BYTES = 2_000_000
 MAX_EVENT_BYTES = 64_000
 MAX_EVIDENCE_AGE = timedelta(hours=1)
+# Models Google lists as free of charge on the Gemini API free tier. Pricing was
+# reviewed on 2026-12-18; re-review before adding a model.
+GEMINI_FREE_MODELS: dict[str, int] = {"gemini-3.1-flash-lite": 1_048_576}
+DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
+
+
+def gemini_route_available(has_vault: bool, stored: bool, attested: bool) -> bool:
+    """The owner-attested Gemini route needs credential storage and a confirmed key."""
+    return has_vault and stored and attested
 
 
 class ProviderFailure(Exception):
@@ -213,6 +222,33 @@ def decode_delta(raw: bytes) -> str:
     return text or ""
 
 
+MAX_OUTPUT_TOKENS = 1024
+# A text token is rarely longer than a few characters, so a capped reply stays
+# within this limit and is not discarded by the chat stream's length guard.
+MAX_OUTPUT_CHARS = 8000
+TONE_GUIDANCE = {
+    Tone.BALANCED: "Be helpful and clear.",
+    Tone.WARM: "Be warm and encouraging.",
+    Tone.CONCISE: "Be brief: one to three short sentences.",
+}
+
+
+def system_prompt(tone: Tone) -> str:
+    return (
+        "You are Avenelle, a helpful AI assistant in a mobile chat app. "
+        f"{TONE_GUIDANCE[tone]} "
+        "Always reply in the language of the user's latest message: English "
+        "for English, Arabic for Arabic. When the user writes Arabic, match "
+        "their variety, whether a dialect such as Palestinian or Modern "
+        "Standard Arabic. The user's gender is unknown: in Arabic, never use "
+        "masculine or feminine second-person verbs, pronouns or adjectives. "
+        "Prefer first-person plural (for example خلينا نبلش), impersonal "
+        "phrasing or nouns instead. Keep replies short and conversational, "
+        "usually under 150 words, unless the user asks for detail. Use plain "
+        "text without Markdown, because replies may be read aloud."
+    )
+
+
 class TextAdapter:
     def __init__(
         self,
@@ -272,17 +308,12 @@ class TextAdapter:
         messages: tuple[PromptMessage, ...],
         tone: Tone,
     ) -> AsyncIterator[str]:
-        system = {
-            Tone.BALANCED: "Respond as a helpful AI tool in the user's language.",
-            Tone.WARM: "Respond kindly as a helpful AI tool in the user's language.",
-            Tone.CONCISE: "Respond briefly as a helpful AI tool in the user's language.",
-        }[tone]
         payload = {
             "model": model.id,
-            "messages": [{"role": "system", "content": system}]
+            "messages": [{"role": "system", "content": system_prompt(tone)}]
             + [{"role": m.role, "content": m.text} for m in messages],
             "stream": True,
-            "max_tokens": 512,
+            "max_tokens": MAX_OUTPUT_TOKENS,
         }
         if self.provider == "openrouter":
             payload["provider"] = {
@@ -362,7 +393,7 @@ class ApprovedTextProvider:
         self._adapter, self._key = adapter, key
         self._owner, self._revision = owner, revision
         self._model, self._evidence = model, evidence
-        self.capability = Capability(model.id, Target.CLOUD, 12000, 1200, 0)
+        self.capability = Capability(model.id, Target.CLOUD, 12000, MAX_OUTPUT_CHARS, 0)
 
     def stream(
         self, messages: tuple[PromptMessage, ...], tone: Tone

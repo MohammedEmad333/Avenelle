@@ -50,7 +50,7 @@ Technology selections remain subject to implementation validation and the releva
 
 ## Development status
 
-Avenelle is an integrated pre-release Android prototype. The current `main` includes English and Arabic sign-in, PostgreSQL-backed conversation history and streamed mock chat, on-device push-to-talk with installed local Android speech voices, a provisional Flutter vector avatar, optional encrypted memory with separate synchronization consent, and a permissioned Android Action Engine for app and HTTPS handoffs, private notes, and inexact reminders. The mock provider remains the only active inference route; paid cloud inference and native cloud audio are disabled. Physical-device validation is in progress: some reminder, storage, lifecycle, performance, and accessibility cases remain pending. The final character design is not yet approved.
+Avenelle is an integrated pre-release Android prototype. The current `main` includes English and Arabic sign-in, PostgreSQL-backed conversation history and streamed mock chat, on-device push-to-talk with installed local Android speech voices, a provisional Flutter vector avatar, optional encrypted memory with separate synchronization consent, and a permissioned Android Action Engine for app and HTTPS handoffs, private notes, and inexact reminders. Typed chat can opt in to Google Gemini's free tier with an owner-attested key ([ADR 0010](docs/adr/0010-owner-attested-gemini-free-tier.md)); the mock provider stays the default and handles voice turns. Paid cloud inference and native cloud audio are disabled. Physical-device validation is in progress: some reminder, storage, lifecycle, performance, and accessibility cases remain pending. The final character design is not yet approved.
 
 No production deployment, paid service activation, or public release is authorized by this status.
 
@@ -108,7 +108,7 @@ pip-audit --disable-pip --no-deps -r requirements.txt
 Regenerate the checked-in API contract after an intentional contract change:
 
 ```sh
-PYTHONPATH=. python -c 'import json; from avenelle.main import app; print(json.dumps(app.openapi(), indent=2, sort_keys=True))' > ../../packages/contracts/openapi.json
+PYTHONPATH=. python -c 'import json; from avenelle.main import app; print(json.dumps(app.openapi(), indent=2))' > ../../packages/contracts/openapi.json
 ```
 
 Production operators use a dedicated migration role and a restricted API runtime role. See [permissions and privacy](docs/security/permissions-and-privacy.md) for TLS, proxy trust, grants, and session policy.

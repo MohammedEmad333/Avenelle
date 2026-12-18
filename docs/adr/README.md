@@ -15,6 +15,7 @@ Accepted decisions are historical records. Do not silently rewrite an accepted d
 | [0007](0007-encrypted-memory-and-synchronization.md) | Encrypted memory and synchronization | Accepted |
 | [0008](0008-flutter-avatar-rendering.md) | Flutter avatar rendering | Accepted |
 | [0009](0009-android-action-engine.md) | Controlled Android action execution | Accepted |
+| [0010](0010-owner-attested-gemini-free-tier.md) | Owner-attested Gemini free-tier text route | Proposed |
 
 ## Status definitions
 

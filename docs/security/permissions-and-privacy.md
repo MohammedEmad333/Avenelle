@@ -130,7 +130,7 @@ Production deployment and public distribution require separate owner approval.
 
 ## Provider credentials and cloud text
 
-The mock route is the only active inference path. Credential status omits secrets, and optional credential writes use account-owned encrypted storage. See the [provider credential policy](provider-credentials.md). Android voice remains on-device.
+The mock route and the opt-in Gemini free-tier route from [ADR 0010](../adr/0010-owner-attested-gemini-free-tier.md) are the active inference paths. Gemini receives typed chat text and conversation history only after the user stores an attested key and turns cloud chat on; Google may use free-tier content to improve its products. Memory and voice turns never reach it. Credential status omits secrets, and optional credential writes use account-owned encrypted storage. See the [provider credential policy](provider-credentials.md). Android voice remains on-device.
 
 ## Conversational voice
 

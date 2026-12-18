@@ -21,6 +21,7 @@ from avenelle.memory import router as memory_router
 from avenelle.memory_body import MemoryBodyLimit
 from avenelle.memory_schema import memories, memory_operations, memory_settings
 from avenelle.memory_store import MemoryVault, MockProposalEngine
+from avenelle.provider_adapters import TextAdapter
 from avenelle.provider_credentials import CredentialVault
 from avenelle.provider_credentials import router as provider_router
 from avenelle.schema import accounts, provider_credentials, rate_limits, sessions
@@ -44,6 +45,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = make_engine(settings.database)
     app.state.engine = engine
     app.state.models = Registry([MockProvider()])
+    app.state.cloud_adapter = TextAdapter("gemini")
     try:
         yield
     finally:
@@ -52,7 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Avenelle API",
-    version="0.6.0",
+    version="0.7.0",
     description="Independent backend for the Avenelle Android companion.",
     lifespan=lifespan,
 )
@@ -117,7 +119,7 @@ def ready(request: Request, response: Response) -> dict[str, str]:
             revision = connection.scalar(
                 text("SELECT version_num FROM alembic_version")
             )
-            if revision == "0005_memory":
+            if revision == "0006_provider_free_tier":
                 for table in (
                     accounts,
                     sessions,
