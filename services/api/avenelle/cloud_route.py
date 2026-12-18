@@ -43,9 +43,14 @@ def resolve(
                 credentials.c.revision,
                 credentials.c.sealed,
                 credentials.c.free_tier_attested,
+                credentials.c.billing_status,
             ).where(owned_credential(owner, "gemini"))
         ).one_or_none()
-    if row is None or row.free_tier_attested is not True:
+    if (
+        row is None
+        or row.free_tier_attested is not True
+        or row.billing_status == "billed"
+    ):
         raise RouteDenied
     try:
         key = vault.unseal(owner, "gemini", row.revision, row.sealed)

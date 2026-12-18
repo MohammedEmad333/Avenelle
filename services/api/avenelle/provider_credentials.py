@@ -1,5 +1,6 @@
 """Account-owned credential storage and public capability status."""
 
+from datetime import datetime
 from pathlib import Path
 from secrets import token_bytes
 from typing import Annotated, Literal
@@ -82,6 +83,9 @@ class ProviderStatus(BaseModel):
     credential_configured: bool
     eligibility: Literal["mock", "available", "disabled"]
     free_tier_attested: bool
+    billing_status: Literal["free", "billed"] | None = None
+    billing_checked_at: datetime | None = None
+    billing_check_available: bool = False
     daily_requests: int | None
 
 
@@ -94,18 +98,23 @@ def status(request: Request, digest: Digest) -> list[ProviderStatus]:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest).id
     with engine.connect() as connection:
-        stored = {
-            row.provider: row.free_tier_attested
+        rows = {
+            row.provider: row
             for row in connection.execute(
-                select(credentials.c.provider, credentials.c.free_tier_attested).where(
-                    credentials.c.account_id == owner
-                )
+                select(
+                    credentials.c.provider,
+                    credentials.c.free_tier_attested,
+                    credentials.c.billing_status,
+                    credentials.c.billing_checked_at,
+                ).where(credentials.c.account_id == owner)
             )
         }
+    stored = {name: row.free_tier_attested for name, row in rows.items()}
+    gemini = rows.get("gemini")
     vault = request.app.state.credential_vault
     gemini_ready = gemini_route_available(
-        vault is not None, "gemini" in stored, stored.get("gemini") is True
-    )
+        vault is not None, gemini is not None, stored.get("gemini") is True
+    ) and (gemini is None or gemini.billing_status != "billed")
     return [
         ProviderStatus(
             id="mock",
@@ -125,6 +134,13 @@ def status(request: Request, digest: Digest) -> list[ProviderStatus]:
             credential_configured="gemini" in stored,
             eligibility="available" if gemini_ready else "disabled",
             free_tier_attested=stored.get("gemini") is True,
+            billing_status=gemini.billing_status if gemini else None,
+            billing_checked_at=gemini.billing_checked_at if gemini else None,
+            billing_check_available=(
+                gemini is not None
+                and vault is not None
+                and request.app.state.google_oauth is not None
+            ),
             daily_requests=DAILY_GENERATIONS if gemini_ready else None,
         ),
         ProviderStatus(
@@ -173,6 +189,9 @@ def replace(
                     "revision": revision,
                     "sealed": sealed,
                     "free_tier_attested": attested,
+                    # A new key needs its own Google billing check.
+                    "billing_status": None,
+                    "billing_checked_at": None,
                 },
             )
         )
