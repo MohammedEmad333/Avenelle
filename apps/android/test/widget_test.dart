@@ -75,6 +75,28 @@ class TestChatApi implements ChatApi {
   }
 }
 
+class CloudChatApi extends TestChatApi implements ProviderStatusApi {
+  @override
+  String? cloudModel = 'gemini-3.1-flash-lite';
+
+  @override
+  Future<List<ProviderStatus>> providers() async => [];
+
+  @override
+  Future<void> saveCredential(
+    String provider,
+    String key, {
+    required bool freeTierAttested,
+  }) async {}
+
+  @override
+  Future<void> removeCredential(String provider) async {}
+
+  @override
+  Future<Uri> startBillingCheck() async =>
+      Uri.parse('https://accounts.google.com/');
+}
+
 Future<void> enterCredentials(WidgetTester tester) async {
   await tester.enterText(find.byKey(const Key('email')), 'sample@example.com');
   await tester.enterText(
@@ -219,5 +241,17 @@ void main() {
         isA<ApiFailure>().having((error) => error.code, 'code', 'offline'),
       ),
     );
+  });
+
+  testWidgets('the chat banner names Gemini when it answers typed chat', (
+    tester,
+  ) async {
+    final api = CloudChatApi();
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
+    await enterCredentials(tester);
+    expect(find.text('Google Gemini active'), findsOneWidget);
+    expect(find.text('Mock provider active'), findsNothing);
   });
 }

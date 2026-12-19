@@ -16,6 +16,11 @@ const _translations = <String, (String, String)>{
     'ستظهر محادثاتك هنا.',
   ),
   'mock': ('Mock provider active', 'المزوّد التجريبي نشط'),
+  'geminiActive': ('Google Gemini active', 'Google Gemini نشط'),
+  'geminiActiveDetail': (
+    'Avenelle is an AI assistant. Typed replies come from Google Gemini; voice and memory stay on the mock provider.',
+    'أفينيل مساعدة بالذكاء الاصطناعي. الردود المكتوبة من Google Gemini، والصوت والذاكرة يبقيان على المزوّد التجريبي.',
+  ),
   'mockDetail': (
     'Avenelle is an AI assistant. This demo generates simulated replies.',
     'أفينيل مساعدة بالذكاء الاصطناعي. الردود في هذه النسخة تجريبية.',
