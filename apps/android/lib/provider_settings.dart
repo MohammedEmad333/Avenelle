@@ -223,7 +223,17 @@ class _ProviderSettingsState extends State<ProviderSettings>
           subtitle: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(tr(enabled ? 'geminiReady' : 'geminiNeedsKey')),
+              Text(
+                tr(switch ((enabled, provider.billingStatus)) {
+                  (true, 'free') => 'geminiReadyVerified',
+                  (true, _) => 'geminiReady',
+                  (false, null)
+                      when provider.credentialConfigured &&
+                          provider.billingCheckAvailable =>
+                    'geminiNeedsCheck',
+                  _ => 'geminiNeedsKey',
+                }),
+              ),
               Text(
                 tr(
                   provider.credentialConfigured

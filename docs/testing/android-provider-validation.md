@@ -7,7 +7,7 @@ Automated coverage: backend tests for attestation, consent, allowlist, account i
 | Case | Steps | Expected | Result |
 |---|---|---|---|
 | PRV-01 Attested key and typed chat | Register a synthetic account, add a Gemini key with the no-billing attestation, turn on Gemini for typed chat, send a typed message. | Gemini status shows the free tier is ready, the active model becomes `gemini-3.1-flash-lite`, and the reply streams to completion. | Pass (2026-12-18, see record) |
-| PRV-02 Missing attestation | Save the key without ticking the attestation. | No opt-in switch; Gemini stays unavailable and chat stays on the mock provider. | Pending |
+| PRV-02 Missing attestation | Save the key without ticking the attestation; then, if the billing check is configured, verify billing with Google. | No opt-in switch before the check, and settings ask for a Google check or the confirmation; chat stays on the mock provider. After a `free` result the opt-in switch appears. | Pending |
 | PRV-03 Disclosure and opt-out | Read the switch disclosure in English and Arabic, then turn the switch off and send a message. | Disclosure names Google and free-tier product improvement; the next reply uses the mock provider. | Pending |
 | PRV-04 Key removal and sign-out | Remove the key, then sign out and back in. | The switch disappears and cloud chat is off after each step. | Pending |
 | PRV-05 Voice and memory isolation | With Gemini on, run a voice conversation turn and enable memory for a chat. | Voice turns use the mock provider; no memory reaches Gemini. | Pending |
