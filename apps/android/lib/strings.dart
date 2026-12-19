@@ -111,6 +111,11 @@ const _translations = <String, (String, String)>{
     'Free tier ready. You confirmed this key has no billing.',
     'الاستخدام المجاني جاهز. أكّدت أن هذا المفتاح بلا فوترة.',
   ),
+  'geminiReadyVerified': ('Free tier ready.', 'الاستخدام المجاني جاهز.'),
+  'geminiNeedsCheck': (
+    'Verify billing with Google, or save the key again with the no-billing confirmation, to use Gemini.',
+    'تحقّق من الفوترة عبر Google، أو احفظ المفتاح مجددًا مع تأكيد عدم وجود فوترة، لاستخدام Gemini.',
+  ),
   'geminiNeedsKey': (
     'Add a key from a Google project without billing to use Gemini.',
     'أضف مفتاحًا من مشروع Google بلا فوترة لاستخدام Gemini.',

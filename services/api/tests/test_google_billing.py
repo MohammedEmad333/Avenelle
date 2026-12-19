@@ -17,7 +17,7 @@ from avenelle.google_billing import (
     state_digest,
 )
 from avenelle.main import app
-from avenelle.provider_adapters import DEFAULT_GEMINI_MODEL
+from avenelle.provider_adapters import DEFAULT_GEMINI_MODEL, TextAdapter
 from avenelle.provider_credentials import CredentialVault
 from avenelle.schema import google_billing_checks
 
@@ -211,6 +211,53 @@ def test_billed_project_turns_gemini_off(client, billing, billing_info):
         },
     )
     assert denied.status_code == 403
+
+
+def test_google_verification_enables_an_unattested_key(client, billing, monkeypatch):
+    from test_cloud_route import STREAM, events
+
+    owner, _ = billing
+    stored = {"key": KEY}
+    client.put("/v1/providers/gemini/credential", headers=owner, json=stored)
+    status = gemini(client, owner)
+    assert status["free_tier_attested"] is False
+    assert status["eligibility"] == "disabled"
+
+    seen = []
+
+    def handler(request):
+        seen.append(request)
+        return httpx2.Response(
+            200, headers={"content-type": "text/event-stream"}, content=STREAM
+        )
+
+    monkeypatch.setattr(
+        app.state,
+        "cloud_adapter",
+        TextAdapter("gemini", transport=httpx2.MockTransport(handler)),
+    )
+    chat = client.post(
+        "/v1/chat/conversations", headers=owner, json={"title": "T"}
+    ).json()["id"]
+    body = {
+        "message": "Synthetic",
+        "target": "cloud",
+        "allow_cloud": True,
+        "model": DEFAULT_GEMINI_MODEL,
+    }
+    path = f"/v1/chat/conversations/{chat}/generations"
+    denied = client.post(path, headers=owner, json={"id": str(uuid4())} | body)
+    assert denied.status_code == 403 and not seen
+
+    state, _ = start(client, owner)
+    assert finish(client, state, code="synthetic-code").status_code == 200
+    status = gemini(client, owner)
+    assert status["billing_status"] == "free"
+    assert status["free_tier_attested"] is False
+    assert status["eligibility"] == "available"
+    allowed = client.post(path, headers=owner, json={"id": str(uuid4())} | body)
+    assert allowed.status_code == 200 and len(seen) == 1
+    assert events(allowed.text)[-1][0] == "done"
 
 
 def test_cancelled_expired_and_unscoped_checks_record_nothing(client, billing):

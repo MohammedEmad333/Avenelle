@@ -19,7 +19,7 @@ Add an optional, owner-initiated Google check for the stored Gemini key.
 - **Recorded per credential revision.** The result is `free` when billing is disabled and no billing account is linked, otherwise `billed`. It is stored with the check time on the same credential revision. A replaced key clears it. A `billed` result also clears the attestation, and the route refuses billed keys even if attested again.
 - **Disabled unless configured.** The operator supplies a Web OAuth client file and the API's public origin. The redirect URI is that origin plus `/v1/providers/gemini/billing/callback`. Production requires HTTPS; development allows `http://127.0.0.1` and `http://localhost`.
 
-The attestation remains required to enable the route. Google verification adds evidence and can turn the route off, but does not yet replace the attestation.
+A `free` result enables the route on its own, so a key saved without the attestation becomes usable after a successful check. An attestation still enables the route while no check has run, and a `billed` result overrides it. Revised on 2026-12-19; before that, the attestation was always required.
 
 ## Alternatives
 
