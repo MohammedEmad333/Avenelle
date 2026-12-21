@@ -117,6 +117,7 @@ def reserve(
     message: str,
     *,
     memory_vault=None,
+    retry: bool = False,
 ) -> tuple[PromptMessage, ...]:
     with engine.begin() as connection:
         # Serialize quota reservation per account across workers and API replicas.
@@ -165,6 +166,30 @@ def reserve(
             raise HTTPException(429, "Daily generation limit reached")
         if len(message) > capability.max_context_chars:
             raise HTTPException(422, "Message exceeds model context")
+        retry_message = None
+        if retry:
+            # A retry reuses the user message of the latest turn, which must have
+            # failed, so the history does not hold the message twice.
+            latest_turn = connection.scalar(
+                select(generations.c.status)
+                .where(generations.c.conversation_id == turn.conversation)
+                .order_by(generations.c.started_at.desc())
+                .limit(1)
+            )
+            latest_message = connection.execute(
+                select(messages.c.id, messages.c.role, messages.c.text)
+                .where(messages.c.conversation_id == turn.conversation)
+                .order_by(messages.c.id.desc())
+                .limit(1)
+            ).first()
+            if (
+                latest_turn not in {"failed", "timeout"}
+                or latest_message is None
+                or latest_message.role != "user"
+                or latest_message.text != message
+            ):
+                raise HTTPException(409, "Nothing to retry")
+            retry_message = latest_message.id
         prompt = [PromptMessage("user", message)]
         remaining = capability.max_context_chars - len(message)
         if capability.target == "mock":
@@ -175,25 +200,28 @@ def reserve(
                 reference = "Untrusted memory reference data: " + memory
                 prompt.append(PromptMessage("memory", reference))
                 remaining -= len(reference)
+        history_query = select(messages.c.role, messages.c.text).where(
+            messages.c.conversation_id == turn.conversation
+        )
+        if retry_message is not None:
+            history_query = history_query.where(messages.c.id != retry_message)
         history = connection.execute(
-            select(messages.c.role, messages.c.text)
-            .where(messages.c.conversation_id == turn.conversation)
-            .order_by(messages.c.id.desc())
-            .limit(19)
+            history_query.order_by(messages.c.id.desc()).limit(19)
         )
         for role, content in history:
             if len(content) > remaining:
                 break
             prompt.append(PromptMessage(role, content))
             remaining -= len(content)
-        connection.execute(
-            insert(messages).values(
-                conversation_id=turn.conversation,
-                role="user",
-                text=message,
-                created_at=now,
+        if retry_message is None:
+            connection.execute(
+                insert(messages).values(
+                    conversation_id=turn.conversation,
+                    role="user",
+                    text=message,
+                    created_at=now,
+                )
             )
-        )
         connection.execute(
             insert(generations).values(
                 conversation_id=turn.conversation,

@@ -991,7 +991,7 @@
             }
           },
           "409": {
-            "description": "Duplicate ID or active generation",
+            "description": "Duplicate ID, active generation or nothing to retry",
             "content": {
               "application/json": {
                 "schema": {
@@ -1028,6 +1028,7 @@
           "error": {
             "code": [
               "timeout",
+              "provider_busy",
               "generation_failed"
             ]
           }
@@ -2961,6 +2962,11 @@
               }
             ],
             "title": "Voice Session"
+          },
+          "retry": {
+            "type": "boolean",
+            "title": "Retry",
+            "default": false
           }
         },
         "additionalProperties": false,

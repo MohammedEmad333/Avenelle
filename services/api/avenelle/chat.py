@@ -32,8 +32,13 @@ from avenelle.inference import (
     Target,
     Tone,
 )
+from avenelle.provider_adapters import ProviderFailure
 
 logger = logging.getLogger(__name__)
+# Overload, rate limit and timeout failures that are worth retrying later.
+BUSY_FAILURES = frozenset(
+    {"provider_unavailable", "provider_quota", "provider_timeout"}
+)
 router = APIRouter(
     prefix="/v1/chat",
     tags=["chat"],
@@ -82,6 +87,7 @@ class TurnInput(BaseModel):
     allow_cloud: bool = False
     allow_memory: bool = Field(default=False, strict=True)
     voice_session: UUID | None = None
+    retry: bool = Field(default=False, strict=True)
 
 
 class Usage(BaseModel):
@@ -198,6 +204,7 @@ async def stream_turn(
     pending = None
     status = "cancelled"
     answer = ""
+    busy = False
     try:
         yield event("started", {"id": str(turn.id), "model": provider.capability.model})
         stream = provider.stream(prompt, style)
@@ -223,6 +230,10 @@ async def stream_turn(
             if chunk and await to_thread.run_sync(chat_store.active, engine, turn):
                 answer += chunk
                 yield event("delta", {"text": chunk})
+    except ProviderFailure as failure:
+        logger.warning("Chat generation failed")
+        status = "failed"
+        busy = not answer and str(failure) in BUSY_FAILURES
     except Exception:  # noqa: BLE001 - Raw provider errors can contain private data.
         logger.warning("Chat generation failed")
         status = "failed"
@@ -249,10 +260,10 @@ async def stream_turn(
                 status = "failed"
     if status in {"completed", "cancelled"}:
         yield event("done", {"status": status})
+    elif status == "timeout":
+        yield event("error", {"code": "timeout"})
     else:
-        yield event(
-            "error", {"code": "timeout" if status == "timeout" else "generation_failed"}
-        )
+        yield event("error", {"code": "provider_busy" if busy else "generation_failed"})
 
 
 @router.post(
@@ -263,7 +274,7 @@ async def stream_turn(
             "started": {"id": "UUID", "model": "model identifier"},
             "delta": {"text": "plain text fragment"},
             "done": {"status": ["completed", "cancelled"]},
-            "error": {"code": ["timeout", "generation_failed"]},
+            "error": {"code": ["timeout", "provider_busy", "generation_failed"]},
         }
     },
     responses={
@@ -277,7 +288,7 @@ async def stream_turn(
         },
         409: {
             "model": ErrorResponse,
-            "description": "Duplicate ID or active generation",
+            "description": "Duplicate ID, active generation or nothing to retry",
         },
         429: {"model": ErrorResponse, "description": "Daily generation limit reached"},
     },
@@ -318,6 +329,7 @@ def generate(
         provider.capability,
         data.message,
         memory_vault=request.app.state.memory_vault if data.allow_memory else None,
+        retry=data.retry,
     )
     return StreamingResponse(
         stream_turn(engine, turn, provider, prompt, Style(data.tone, owner.address)),
