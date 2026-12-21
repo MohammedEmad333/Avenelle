@@ -7,6 +7,7 @@ import 'avatar/avatar_view.dart';
 import 'strings.dart';
 import 'voice.dart';
 import 'voice_dialogue.dart';
+import 'text_direction.dart';
 
 class VoiceConversationScreen extends StatelessWidget {
   const VoiceConversationScreen({
@@ -189,14 +190,25 @@ class VoiceConversationScreen extends StatelessWidget {
                   tr('dialogueTranscript'),
                   style: theme.textTheme.titleMedium,
                 ),
-                SelectableText(
-                  voice.partial.isEmpty ? dialogue.transcript : voice.partial,
+                Builder(
+                  builder: (context) {
+                    final heard = voice.partial.isEmpty
+                        ? dialogue.transcript
+                        : voice.partial;
+                    return SelectableText(
+                      heard,
+                      textDirection: contentDirection(heard),
+                    );
+                  },
                 ),
               ],
               if (dialogue.response.isNotEmpty) ...[
                 const SizedBox(height: 16),
                 Text('Avenelle', style: theme.textTheme.titleMedium),
-                SelectableText(dialogue.response),
+                SelectableText(
+                  dialogue.response,
+                  textDirection: contentDirection(dialogue.response),
+                ),
               ],
             ],
           ),

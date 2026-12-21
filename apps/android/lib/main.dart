@@ -15,6 +15,7 @@ import 'voice.dart';
 import 'voice_conversation_screen.dart';
 import 'voice_dialogue.dart';
 import 'voice_widgets.dart';
+import 'text_direction.dart';
 
 const _violet = Color(0xFFBCA6FF);
 const _teal = Color(0xFF76DEC9);
@@ -800,7 +801,10 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
               leading: const Icon(Icons.chat_bubble_outline),
               selected: _selected?.id == chat.id,
               enabled: !_busy,
-              title: Text(chat.title),
+              title: Text(
+                chat.title,
+                textDirection: contentDirection(chat.title),
+              ),
               onTap: () {
                 Navigator.pop(context);
                 _select(chat);
@@ -841,7 +845,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
               style: TextStyle(color: user ? _violet : _teal),
             ),
             const SizedBox(height: 5),
-            SelectableText(text),
+            SelectableText(text, textDirection: contentDirection(text)),
             if (!user && playable)
               IconButton(
                 tooltip: tr(
@@ -1090,15 +1094,20 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Expanded(
-                        child: TextField(
-                          key: const Key('composer'),
-                          controller: _message,
-                          minLines: 1,
-                          maxLines: 4,
-                          maxLength: 4000,
-                          decoration: InputDecoration(
-                            hintText: tr('message'),
-                            counterText: '',
+                        child: ValueListenableBuilder<TextEditingValue>(
+                          valueListenable: _message,
+                          // The box follows the language being typed.
+                          builder: (context, value, _) => TextField(
+                            key: const Key('composer'),
+                            controller: _message,
+                            textDirection: contentDirection(value.text),
+                            minLines: 1,
+                            maxLines: 4,
+                            maxLength: 4000,
+                            decoration: InputDecoration(
+                              hintText: tr('message'),
+                              counterText: '',
+                            ),
                           ),
                         ),
                       ),
