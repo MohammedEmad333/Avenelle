@@ -67,3 +67,14 @@ Defects found:
 
 - **Retry does not resend.** After a failed reply, Retry reloads history only; the user must type the message again. Fixed: Retry resends the failed message with `retry: true`, and the server reuses the stored message.
 - **Provider overload looks like a generic failure.** A Gemini 503 shows the same error as any other failure, with no hint to try again later. Fixed: overload, rate limit and timeout before any text now end with `provider_busy`, shown as "The AI provider is busy right now. Wait a minute, then tap Retry."
+
+## 2026-12-22 PRV-09 Groq backup
+
+On the Xiaomi 2201116SC (Android 13), a debug APK built from `main` commit `4604850` (APK SHA-256 `6be05a63926b46330a8fc040a3a0d9a0bf3683d625d982d0c1c8ca97569cdcc1`) ran against a local API on the same commit with migration 0009 applied. A test-only launcher outside the repository replaced the Gemini adapter with one that always returns HTTP 503, so every Gemini request was busy. Groq calls went to the real service.
+
+A new synthetic account held the owner's attested Gemini and Groq keys and was set to male address. Settings showed Groq as "Free plan ready. You confirmed this key has no billing." with the "Use Groq when Gemini is busy" switch and its disclosure. Both switches were turned on, and the banner read "Google Gemini active".
+
+The owner sent «شو رأيك نطلع مشوار بكرا؟». The reply was «فكرة حلوة! وين حابب تروح؟ وأنا جاهزة أساعدك بتنظيم المشوار.», in Palestinian dialect with masculine address and feminine self-reference, and the app showed "Gemini was busy, so Groq answered." The conversation held one user message and one reply. PRV-09 passes for the backup path. The switch-off case is covered by automated tests only.
+
+The first send showed "Connection unavailable" because the USB port forward had dropped; it was restored with `adb reverse` and the message was sent again. The reply's final full stop rendered at the start of the line, the known RTL punctuation defect.
+
