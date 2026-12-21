@@ -145,6 +145,36 @@ const _translations = <String, (String, String)>{
     'Your chat text is sent to Google. Google may use free-tier content to improve its products. Memory and voice conversations stay on the mock provider.',
     'يُرسل نص محادثتك إلى Google، وقد تستخدم Google محتوى الاستخدام المجاني لتحسين منتجاتها. تبقى الذاكرة والمحادثات الصوتية على المزوّد التجريبي.',
   ),
+  'groqReady': (
+    'Free plan ready. You confirmed this key has no billing.',
+    'الخطة المجانية جاهزة. أكّدت أن هذا المفتاح بلا فوترة.',
+  ),
+  'groqNeedsKey': (
+    'Add a key from a Groq account on the free plan to use Groq as a backup.',
+    'أضف مفتاحًا من حساب Groq على الخطة المجانية لاستخدام Groq كاحتياطي.',
+  ),
+  'groqUse': (
+    'Use Groq when Gemini is busy',
+    'استخدام Groq عندما يكون Gemini مشغولًا',
+  ),
+  'groqDisclosure': (
+    'When Gemini is busy, your chat text is sent to Groq instead, and Groq\u2019s terms apply. Replies may differ in style and dialect.',
+    'عندما يكون Gemini مشغولًا، يُرسل نص محادثتك إلى Groq بدلًا منه وتنطبق شروط Groq. قد يختلف أسلوب الردود ولهجتها.',
+  ),
+  'groqNeedsGemini': (
+    'Turn on Gemini for typed chat first.',
+    'شغّل Gemini للمحادثة الكتابية أولًا.',
+  ),
+  'groqAdd': ('Add Groq key', 'إضافة مفتاح Groq'),
+  'groqKeyTitle': ('Groq API key', 'مفتاح Groq API'),
+  'groqAttest': (
+    'This key belongs to a Groq account on the free plan with no payment method, so Avenelle can only use free requests.',
+    'هذا المفتاح تابع لحساب Groq على الخطة المجانية بلا وسيلة دفع، لذلك لا يستخدم Avenelle إلا الطلبات المجانية.',
+  ),
+  'answeredByBackup': (
+    'Gemini was busy, so Groq answered.',
+    'كان Gemini مشغولًا، لذلك أجاب Groq.',
+  ),
   'geminiAdd': ('Add Gemini key', 'إضافة مفتاح Gemini'),
   'geminiReplace': ('Replace key', 'استبدال المفتاح'),
   'geminiRemove': ('Remove key', 'إزالة المفتاح'),

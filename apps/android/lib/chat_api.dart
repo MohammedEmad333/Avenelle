@@ -104,6 +104,11 @@ abstract interface class ProviderStatusApi {
   /// The cloud model used for typed chat, or null for the mock provider.
   String? get cloudModel;
   set cloudModel(String? model);
+
+  /// A model from another provider that answers when the cloud model is busy,
+  /// or null for no backup. It is only sent with a cloud model.
+  String? get backupModel;
+  set backupModel(String? model);
 }
 
 class ProviderStatus {
@@ -201,6 +206,7 @@ class HttpChatApi
   String? _memoryOwner;
   bool _memoryConsent = false;
   String? _cloudModel;
+  String? _backupModel;
   final Map<String, HttpClient> _streams = {};
   static const _networkTimeout = Duration(seconds: 10);
 
@@ -379,6 +385,13 @@ class HttpChatApi
   set cloudModel(String? model) => _cloudModel = _token == null ? null : model;
 
   @override
+  String? get backupModel => _backupModel;
+
+  @override
+  set backupModel(String? model) =>
+      _backupModel = _token == null ? null : model;
+
+  @override
   Future<void> saveCredential(
     String provider,
     String key, {
@@ -395,6 +408,7 @@ class HttpChatApi
   Future<void> removeCredential(String provider) async {
     await _json('DELETE', '/v1/providers/$provider/credential');
     if (provider == 'gemini') _cloudModel = null;
+    if (provider == 'groq') _backupModel = null;
   }
 
   @override
@@ -439,6 +453,7 @@ class HttpChatApi
       _memoryOwner = session['account_id'] as String?;
       _memoryConsent = false;
       _cloudModel = null;
+      _backupModel = null;
       _token = session['access_token'] as String;
     }
   }
@@ -452,6 +467,7 @@ class HttpChatApi
       _memoryOwner = null;
       _memoryConsent = false;
       _cloudModel = null;
+      _backupModel = null;
       for (final client in _streams.values) {
         client.close(force: true);
       }
@@ -568,6 +584,7 @@ class HttpChatApi
               'target': 'cloud',
               'allow_cloud': true,
               'allow_memory': false,
+              'backup_model': ?_backupModel,
             },
             _ => {
               'model': 'avenelle-mock',
@@ -641,6 +658,8 @@ Stream<ChatEvent> parseChatEvents(Stream<String> lines) async* {
           yield ChatEvent(kind);
         case 'delta':
           yield ChatEvent(kind, value['text'] as String);
+        case 'provider':
+          yield ChatEvent(kind, value['model'] as String);
         case 'done':
           yield ChatEvent(kind, value['status'] as String);
           return;

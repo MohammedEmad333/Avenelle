@@ -38,6 +38,14 @@ void main() {
           }),
         );
       } else if (request.uri.path.endsWith('/generations') &&
+          body!['message'] == 'backup') {
+        response.headers.contentType = ContentType('text', 'event-stream');
+        response.write(
+          'event: started\ndata: {"id":"x","model":"m"}\n\n'
+          'event: provider\ndata: {"model":"openai/gpt-oss-120b"}\n\n'
+          'event: done\ndata: {"status":"completed"}\n\n',
+        );
+      } else if (request.uri.path.endsWith('/generations') &&
           body!['message'] == 'busy') {
         response.headers.contentType = ContentType('text', 'event-stream');
         response.write(
@@ -162,5 +170,24 @@ void main() {
       api.generate('chat', 'id-3', 'busy', 'balanced').drain<void>(),
       throwsA(isA<ApiFailure>().having((e) => e.code, 'code', 'provider_busy')),
     );
+  });
+
+  test('the backup model is sent only with the cloud model', () async {
+    final api = HttpChatApi(Uri.parse('http://127.0.0.1:${server.port}'));
+    await api.authenticate('a@example.com', 'x' * 16, register: false);
+    api.backupModel = 'openai/gpt-oss-120b';
+    await api.generate('chat', 'id-1', 'hello', 'balanced').drain<void>();
+    expect(lastGeneration().containsKey('backup_model'), isFalse);
+    api.cloudModel = 'gemini-3.1-flash-lite';
+    final events = await api
+        .generate('chat', 'id-2', 'backup', 'balanced')
+        .toList();
+    expect(lastGeneration()['backup_model'], 'openai/gpt-oss-120b');
+    expect(
+      events.map((e) => (e.kind, e.value)),
+      contains(('provider', 'openai/gpt-oss-120b')),
+    );
+    await api.logout();
+    expect(api.backupModel, isNull);
   });
 }

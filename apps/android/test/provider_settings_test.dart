@@ -43,6 +43,8 @@ class TestProviderStatusApi implements ProviderStatusApi {
 
   bool stored;
   bool attested;
+  bool groqStored = false;
+  bool groqAttested = false;
   String? billing;
   bool checkable;
   bool failStart = false;
@@ -52,6 +54,9 @@ class TestProviderStatusApi implements ProviderStatusApi {
 
   @override
   String? cloudModel;
+
+  @override
+  String? backupModel;
 
   @override
   Future<Uri> startBillingCheck() async {
@@ -74,6 +79,16 @@ class TestProviderStatusApi implements ProviderStatusApi {
       billing: billing,
       checkable: checkable,
     ),
+    ProviderStatus(
+      id: 'groq',
+      target: 'cloud',
+      textStreaming: true,
+      model: 'openai/gpt-oss-120b',
+      eligibility: groqStored && groqAttested ? 'available' : 'disabled',
+      credentialConfigured: groqStored,
+      dailyRequests: groqStored && groqAttested ? 50 : null,
+      freeTierAttested: groqAttested,
+    ),
     const ProviderStatus(
       id: 'openrouter',
       target: 'cloud',
@@ -92,6 +107,11 @@ class TestProviderStatusApi implements ProviderStatusApi {
     required bool freeTierAttested,
   }) async {
     saved.add((provider, key, freeTierAttested));
+    if (provider == 'groq') {
+      groqStored = true;
+      groqAttested = freeTierAttested;
+      return;
+    }
     stored = true;
     attested = freeTierAttested;
   }
@@ -99,6 +119,11 @@ class TestProviderStatusApi implements ProviderStatusApi {
   @override
   Future<void> removeCredential(String provider) async {
     removed.add(provider);
+    if (provider == 'groq') {
+      groqStored = groqAttested = false;
+      backupModel = null;
+      return;
+    }
     stored = false;
     attested = false;
     cloudModel = null;
@@ -282,5 +307,61 @@ void main() {
     expect(find.text('Free tier ready.'), findsOneWidget);
     expect(find.textContaining('You confirmed'), findsNothing);
     expect(find.byType(SwitchListTile), findsOneWidget);
+  });
+
+  testWidgets('Groq is a backup only with a confirmed key and Gemini on', (
+    tester,
+  ) async {
+    final api = TestProviderStatusApi(attested: true);
+    await show(tester, api);
+    await tester.ensureVisible(find.text('Add Groq key'));
+    await tester.tap(find.text('Add Groq key'));
+    await tester.pumpAndSettle();
+    expect(find.text('Groq API key'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'synthetic-groq');
+    await tester.tap(find.byType(CheckboxListTile));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+    expect(api.saved.single, ('groq', 'synthetic-groq', true));
+
+    final backup = find.widgetWithText(
+      SwitchListTile,
+      'Use Groq when Gemini is busy',
+    );
+    await tester.ensureVisible(backup);
+    expect(find.text('Turn on Gemini for typed chat first.'), findsOneWidget);
+    expect(tester.widget<SwitchListTile>(backup).onChanged, isNull);
+
+    final useGemini = find.widgetWithText(
+      SwitchListTile,
+      'Use Gemini for typed chat',
+    );
+    await tester.ensureVisible(useGemini);
+    await tester.tap(useGemini);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('sent to Groq'), findsOneWidget);
+    await tester.ensureVisible(backup);
+    await tester.tap(backup);
+    await tester.pumpAndSettle();
+    expect(api.backupModel, 'openai/gpt-oss-120b');
+
+    await tester.ensureVisible(find.text('Remove key').last);
+    await tester.tap(find.text('Remove key').last);
+    await tester.pumpAndSettle();
+    expect(api.removed, ['groq']);
+    expect(api.backupModel, isNull);
+    expect(api.cloudModel, 'gemini-3.1-flash-lite');
+  });
+
+  testWidgets('a backup the server no longer offers is turned off', (
+    tester,
+  ) async {
+    final api = TestProviderStatusApi(attested: true)
+      ..cloudModel = 'gemini-3.1-flash-lite'
+      ..backupModel = 'openai/gpt-oss-120b';
+    await show(tester, api);
+    expect(api.backupModel, isNull);
+    expect(api.cloudModel, 'gemini-3.1-flash-lite');
   });
 }

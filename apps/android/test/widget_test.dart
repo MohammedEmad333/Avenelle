@@ -99,6 +99,9 @@ class CloudChatApi extends TestChatApi implements ProviderStatusApi {
   String? cloudModel = 'gemini-3.1-flash-lite';
 
   @override
+  String? backupModel;
+
+  @override
   Future<List<ProviderStatus>> providers() async => [];
 
   @override
@@ -332,5 +335,22 @@ void main() {
     final chat = api.rows.keys.firstWhere((key) => key != 'known');
     expect(api.rows[chat]!.where((row) => row.role == 'user'), hasLength(1));
     expect(find.textContaining('busy right now'), findsNothing);
+  });
+
+  testWidgets('a reply from the backup provider is labelled', (tester) async {
+    final api = CloudChatApi();
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
+    await enterCredentials(tester);
+    await tester.enterText(find.byKey(const Key('composer')), 'Hello');
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pump();
+    api.active!.add(const ChatEvent('started'));
+    api.active!.add(const ChatEvent('provider', 'openai/gpt-oss-120b'));
+    api.active!.add(const ChatEvent('delta', 'From Groq'));
+    api.active!.add(const ChatEvent('done', 'completed'));
+    await tester.pumpAndSettle();
+    expect(find.text('Gemini was busy, so Groq answered.'), findsOneWidget);
   });
 }
