@@ -47,6 +47,11 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   bool _appResumed = true;
   bool _drawerOpen = false;
   bool _settingsOpen = false;
+
+  bool get _cloudChat => switch (_api) {
+    ProviderStatusApi(:final cloudModel?) => cloudModel.isNotEmpty,
+    _ => false,
+  };
   bool _signedIn = false;
   bool _register = false;
   bool _loading = false;
@@ -556,7 +561,8 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
       ),
     ).whenComplete(() {
       if (mounted) {
-        _settingsOpen = false;
+        // Settings may have switched the chat model; refresh the banner.
+        setState(() => _settingsOpen = false);
         _updateVoiceForeground();
       }
     });
@@ -924,10 +930,14 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                           ),
                           tileColor: const Color(0xFF1C252A),
                           title: Text(
-                            tr('mock'),
+                            tr(_cloudChat ? 'geminiActive' : 'mock'),
                             style: const TextStyle(color: _teal),
                           ),
-                          subtitle: Text(tr('mockDetail')),
+                          subtitle: Text(
+                            tr(
+                              _cloudChat ? 'geminiActiveDetail' : 'mockDetail',
+                            ),
+                          ),
                         ),
                       ),
                     ],
