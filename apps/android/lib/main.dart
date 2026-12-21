@@ -961,7 +961,12 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     ];
     return Scaffold(
       appBar: AppBar(
-        title: Text(_selected?.title ?? 'Avenelle'),
+        title: Builder(
+          builder: (context) {
+            final title = _selected?.title ?? 'Avenelle';
+            return Text(title, textDirection: contentDirection(title));
+          },
+        ),
         actions: [
           if (_api case final VoiceDialogueApi api)
             IconButton(

@@ -384,6 +384,17 @@ void main() {
         .textDirection;
     expect(direction('Hello?'), TextDirection.ltr);
     expect(direction('فكرة حلوة! وين حابب تروح؟'), TextDirection.rtl);
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byType(AppBar),
+              matching: find.text('Previous chat'),
+            ),
+          )
+          .textDirection,
+      TextDirection.ltr,
+    );
 
     TextDirection? composer() => tester
         .widget<TextField>(find.byKey(const Key('composer')))
