@@ -93,6 +93,10 @@ const _translations = <String, (String, String)>{
     'The Avenelle server address is missing or invalid.',
     'عنوان خادم أفينيل مفقود أو غير صالح.',
   ),
+  'provider_busy': (
+    'The AI provider is busy right now. Wait a minute, then tap Retry.',
+    'مزوّد الذكاء الاصطناعي مشغول الآن. انتظر دقيقة ثم اضغط إعادة المحاولة.',
+  ),
   'generation_failed': (
     'Avenelle couldn’t finish that response. Try again.',
     'تعذّر إكمال الرد. حاول مجددًا.',

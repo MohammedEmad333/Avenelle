@@ -157,6 +157,6 @@ def test_upstream_quota_is_redacted_and_not_retried(client, monkeypatch):
     ).json()["id"]
     response = turn(client, alice, chat)
     assert response.status_code == 200
-    assert events(response.text)[-1] == ("error", {"code": "generation_failed"})
+    assert events(response.text)[-1] == ("error", {"code": "provider_busy"})
     assert key not in response.text and "synthetic" not in response.text
     assert len(seen) == 1

@@ -20,6 +20,7 @@ from avenelle.inference import (
     Tone,
 )
 from avenelle.main import app
+from avenelle.provider_adapters import ProviderFailure
 
 
 class StubProvider:
@@ -39,6 +40,11 @@ class StubProvider:
         try:
             if self.mode == "error":
                 raise RuntimeError("internal sensitive marker")
+            if self.mode.startswith("failure:"):
+                raise ProviderFailure(self.mode.removeprefix("failure:"))
+            if self.mode == "late_busy":
+                yield "partial"
+                raise ProviderFailure("provider_unavailable")
             if self.mode == "slow":
                 await asyncio.sleep(20)
             yield "<untrusted plain text>"
@@ -235,6 +241,73 @@ def test_timeout_and_provider_failure_are_redacted(
         for row in client.get(f"{conversation}/messages", headers=owner).json()
     ] == ["user"]
     assert adapter.closed.is_set()
+
+
+@pytest.mark.parametrize(
+    ("mode", "code"),
+    [
+        ("failure:provider_unavailable", "provider_busy"),
+        ("failure:provider_quota", "provider_busy"),
+        ("failure:provider_timeout", "provider_busy"),
+        ("failure:credential_rejected", "generation_failed"),
+        ("failure:invalid_provider_response", "generation_failed"),
+        ("late_busy", "generation_failed"),
+    ],
+)
+def test_busy_provider_failures_are_reported_separately(client, mode, code):
+    app.state.models = Registry([StubProvider(mode)])
+    owner = account(client, "busy")
+    conversation = create(client, owner)
+    response = client.post(
+        f"{conversation}/generations",
+        json={"id": str(uuid4()), "message": "Hello"},
+        headers=owner,
+    )
+    assert events(response.text)[-1] == ("error", {"code": code})
+
+
+def test_retry_reuses_the_failed_message_once(client):
+    adapter = StubProvider("failure:provider_unavailable")
+    app.state.models = Registry([adapter])
+    owner = account(client, "retry")
+    conversation = create(client, owner)
+
+    def turn(message, **extra):
+        return client.post(
+            f"{conversation}/generations",
+            json={"id": str(uuid4()), "message": message, **extra},
+            headers=owner,
+        )
+
+    def roles():
+        return [
+            (row["role"], row["text"])
+            for row in client.get(f"{conversation}/messages", headers=owner).json()
+        ]
+
+    assert turn("Nothing failed yet", retry=True).status_code == 409
+    assert events(turn("Hello").text)[-1] == ("error", {"code": "provider_busy"})
+    assert roles() == [("user", "Hello")]
+    assert turn("Different text", retry=True).status_code == 409
+    assert turn("Hello", retry="yes").status_code == 422
+
+    adapter.mode = "normal"
+    response = turn("Hello", retry=True)
+    assert events(response.text)[-1] == ("done", {"status": "completed"})
+    assert [(m.role, m.text) for m in adapter.prompt] == [("user", "Hello")]
+    assert roles() == [
+        ("user", "Hello"),
+        ("assistant", "<untrusted plain text>\nمرحبا"),
+    ]
+    assert turn("Hello", retry=True).status_code == 409
+
+    other = account(client, "retry-other")
+    response = client.post(
+        f"{conversation}/generations",
+        json={"id": str(uuid4()), "message": "Hello", "retry": True},
+        headers=other,
+    )
+    assert response.status_code == 404
 
 
 def test_daily_quota_and_route_policy(client, monkeypatch):

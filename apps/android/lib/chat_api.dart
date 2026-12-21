@@ -48,12 +48,16 @@ abstract interface class ChatApi {
   Future<List<Conversation>> conversations({int offset = 0});
   Future<Conversation> create(String title);
   Future<List<ChatMessage>> history(String conversation, {int? before});
+
+  /// With [retry], the server reuses the user message of the conversation's
+  /// latest failed turn instead of storing [text] again.
   Stream<ChatEvent> generate(
     String conversation,
     String id,
     String text,
-    String tone,
-  );
+    String tone, {
+    bool retry = false,
+  });
   Future<void> stop(String conversation, String id);
 }
 
@@ -494,8 +498,9 @@ class HttpChatApi
     String conversation,
     String id,
     String text,
-    String tone,
-  ) => _generate(conversation, id, text, tone);
+    String tone, {
+    bool retry = false,
+  }) => _generate(conversation, id, text, tone, retry: retry);
 
   @override
   Stream<ChatEvent> voiceTurn(
@@ -542,6 +547,7 @@ class HttpChatApi
     String text,
     String tone, {
     String? lease,
+    bool retry = false,
   }) async* {
     final client = _client();
     _streams[id] = client;
@@ -570,6 +576,7 @@ class HttpChatApi
             },
           },
           'voice_session': ?lease,
+          if (retry) 'retry': true,
         },
       );
       if (response.headers.contentType?.mimeType != 'text/event-stream') {
@@ -638,9 +645,11 @@ Stream<ChatEvent> parseChatEvents(Stream<String> lines) async* {
           yield ChatEvent(kind, value['status'] as String);
           return;
         case 'error':
-          throw ApiFailure(
-            value['code'] == 'timeout' ? 'timeout' : 'generation_failed',
-          );
+          throw ApiFailure(switch (value['code']) {
+            'timeout' => 'timeout',
+            'provider_busy' => 'provider_busy',
+            _ => 'generation_failed',
+          });
       }
       kind = '';
     }

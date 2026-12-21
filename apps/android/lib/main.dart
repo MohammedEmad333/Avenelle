@@ -63,6 +63,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   int _sessionVersion = 0;
   String _tone = 'balanced';
   String _address = 'unspecified';
+  ({String? conversation, String text})? _failedTurn;
   String? _notice;
   String? _error;
   String? _turn;
@@ -174,6 +175,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
 
   void _clearSession() {
     _address = 'unspecified';
+    _failedTurn = null;
     _sessionVersion++;
     _actions?.close();
     _memory?.close();
@@ -363,11 +365,18 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
         return;
       }
     }
+    _message.clear();
+    await _sendTurn(text);
+  }
+
+  /// Sends [text] as a turn. With [retry], the server reuses the user message
+  /// that the failed turn already stored.
+  Future<void> _sendTurn(String text, {bool retry = false}) async {
     final version = _sessionVersion;
     final id = generationId();
     var started = false;
     String? completed;
-    _message.clear();
+    _failedTurn = null;
     setState(() {
       _turn = id;
       _pending = text;
@@ -377,7 +386,13 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     try {
       final chat = _selected ?? await _create();
       if (!mounted || version != _sessionVersion || _turn != id) return;
-      await for (final event in _api.generate(chat.id, id, text, _tone)) {
+      await for (final event in _api.generate(
+        chat.id,
+        id,
+        text,
+        _tone,
+        retry: retry,
+      )) {
         if (!mounted || version != _sessionVersion || _turn != id) break;
         if (event.kind == 'started') started = true;
         if (event.kind == 'delta' && !_stopping) {
@@ -392,7 +407,17 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
       }
     } catch (failure) {
       if (mounted && version == _sessionVersion && _turn == id && !_stopping) {
-        if (!started && _message.text.isEmpty) _message.text = text;
+        if (!started && _message.text.isEmpty && !retry) _message.text = text;
+        // Once started, the server keeps the message; Retry resends it.
+        if (started &&
+            failure is ApiFailure &&
+            const {
+              'generation_failed',
+              'provider_busy',
+              'timeout',
+            }.contains(failure.code)) {
+          _failedTurn = (conversation: _selected?.id, text: text);
+        }
         _showError(failure);
       }
     } finally {
@@ -1046,11 +1071,16 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                   _feedback(
                     retry: _busy
                         ? null
-                        : () => _run(() async {
-                            final chat = _selected;
-                            if (chat != null) await _loadHistory(chat);
-                            await _reloadConversations();
-                          }),
+                        : switch (_failedTurn) {
+                            (:final String conversation, :final text)
+                                when conversation == _selected?.id =>
+                              () => unawaited(_sendTurn(text, retry: true)),
+                            _ => () => _run(() async {
+                              final chat = _selected;
+                              if (chat != null) await _loadHistory(chat);
+                              await _reloadConversations();
+                            }),
+                          },
                   ),
                   VoiceStatus(voice: _voice, arabic: _arabic),
                   Row(

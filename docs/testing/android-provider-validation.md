@@ -64,5 +64,5 @@ The reply is Palestinian dialect, addresses the user as male (حابب) and uses
 
 Defects found:
 
-- **Retry does not resend.** After a failed reply, Retry reloads history only; the user must type the message again.
-- **Provider overload looks like a generic failure.** A Gemini 503 shows the same error as any other failure, with no hint to try again later.
+- **Retry does not resend.** After a failed reply, Retry reloads history only; the user must type the message again. Fixed: Retry resends the failed message with `retry: true`, and the server reuses the stored message.
+- **Provider overload looks like a generic failure.** A Gemini 503 shows the same error as any other failure, with no hint to try again later. Fixed: overload, rate limit and timeout before any text now end with `provider_busy`, shown as "The AI provider is busy right now. Wait a minute, then tap Retry."

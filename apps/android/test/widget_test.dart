@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'voice_fakes.dart';
 
 class TestChatApi implements ChatApi {
+  final retries = <bool>[];
   final List<Conversation> chats = [
     const Conversation('known', 'Previous chat'),
   ];
@@ -59,10 +60,12 @@ class TestChatApi implements ChatApi {
     String conversation,
     String id,
     String text,
-    String tone,
-  ) {
+    String tone, {
+    bool retry = false,
+  }) {
     this.tone = tone;
-    rows[conversation]!.add(ChatMessage(2, 'user', text));
+    retries.add(retry);
+    if (!retry) rows[conversation]!.add(ChatMessage(2, 'user', text));
     active = StreamController<ChatEvent>();
     return active!.stream;
   }
@@ -296,5 +299,38 @@ void main() {
     await enterCredentials(tester);
     expect(find.text('Google Gemini active'), findsOneWidget);
     expect(find.text('Mock provider active'), findsNothing);
+  });
+
+  testWidgets('a busy provider says so and Retry resends the failed message', (
+    tester,
+  ) async {
+    final api = TestChatApi();
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
+    await enterCredentials(tester);
+    await tester.enterText(find.byKey(const Key('composer')), 'Hello');
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pump();
+    api.active!.add(const ChatEvent('started'));
+    api.active!.addError(const ApiFailure('provider_busy'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'The AI provider is busy right now. Wait a minute, then tap Retry.',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    expect(api.retries, [false, true]);
+    api.active!.add(const ChatEvent('started'));
+    api.active!.add(const ChatEvent('delta', 'Second try'));
+    api.active!.add(const ChatEvent('done', 'completed'));
+    await tester.pumpAndSettle();
+    final chat = api.rows.keys.firstWhere((key) => key != 'known');
+    expect(api.rows[chat]!.where((row) => row.role == 'user'), hasLength(1));
+    expect(find.textContaining('busy right now'), findsNothing);
   });
 }
