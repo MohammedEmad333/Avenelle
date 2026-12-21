@@ -54,7 +54,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     engine = make_engine(settings.database)
     app.state.engine = engine
     app.state.models = Registry([MockProvider()])
-    app.state.cloud_adapter = TextAdapter("gemini")
+    app.state.cloud_adapters = {name: TextAdapter(name) for name in ("gemini", "groq")}
     app.state.google_oauth = GoogleOAuthSettings.from_env(
         environ.get("AVENELLE_GOOGLE_OAUTH_FILE"),
         environ.get("AVENELLE_PUBLIC_API_URL"),
@@ -68,7 +68,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Avenelle API",
-    version="0.9.0",
+    version="0.10.0",
     description="Independent backend for the Avenelle Android companion.",
     lifespan=lifespan,
 )
@@ -134,7 +134,7 @@ def ready(request: Request, response: Response) -> dict[str, str]:
             revision = connection.scalar(
                 text("SELECT version_num FROM alembic_version")
             )
-            if revision == "0008_account_address":
+            if revision == "0009_groq_credentials":
                 for table in (
                     accounts,
                     sessions,

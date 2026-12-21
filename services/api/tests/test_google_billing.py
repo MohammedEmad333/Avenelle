@@ -231,9 +231,9 @@ def test_google_verification_enables_an_unattested_key(client, billing, monkeypa
             200, headers={"content-type": "text/event-stream"}, content=STREAM
         )
 
-    monkeypatch.setattr(
-        app.state,
-        "cloud_adapter",
+    monkeypatch.setitem(
+        app.state.cloud_adapters,
+        "gemini",
         TextAdapter("gemini", transport=httpx2.MockTransport(handler)),
     )
     chat = client.post(
