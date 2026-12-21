@@ -16,6 +16,14 @@ const _translations = <String, (String, String)>{
     'ستظهر محادثاتك هنا.',
   ),
   'mock': ('Mock provider active', 'المزوّد التجريبي نشط'),
+  'address': ('Address me as', 'خاطبني بصيغة'),
+  'address_unspecified': ('Not set', 'بدون تحديد'),
+  'address_male': ('Male', 'المذكّر'),
+  'address_female': ('Female', 'المؤنّث'),
+  'addressHint': (
+    'Used for words that change with gender in Arabic replies, and sent with your messages to the chat model.',
+    'تُستخدم للكلمات التي تتغيّر حسب الجنس في الردود العربية، وتُرسل مع رسائلك إلى نموذج المحادثة.',
+  ),
   'mockDetail': (
     'Avenelle is an AI assistant. This demo generates simulated replies.',
     'أفينيل مساعدة بالذكاء الاصطناعي. الردود في هذه النسخة تجريبية.',

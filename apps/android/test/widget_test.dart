@@ -75,6 +75,22 @@ class TestChatApi implements ChatApi {
   }
 }
 
+class AccountChatApi extends TestChatApi implements AccountApi {
+  String stored = 'male';
+  bool failSave = false;
+  final saved = <String>[];
+
+  @override
+  Future<String> address() async => stored;
+
+  @override
+  Future<String> setAddress(String address) async {
+    if (failSave) throw const ApiFailure('server');
+    saved.add(address);
+    return stored = address;
+  }
+}
+
 Future<void> enterCredentials(WidgetTester tester) async {
   await tester.enterText(find.byKey(const Key('email')), 'sample@example.com');
   await tester.enterText(
@@ -219,5 +235,32 @@ void main() {
         isA<ApiFailure>().having((error) => error.code, 'code', 'offline'),
       ),
     );
+  });
+
+  testWidgets('settings load and save how Avenelle addresses the user', (
+    tester,
+  ) async {
+    final api = AccountChatApi();
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
+    await enterCredentials(tester);
+    await tester.tap(find.byIcon(Icons.tune));
+    await tester.pumpAndSettle();
+    ChoiceChip chip(String label) =>
+        tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label));
+    expect(find.text('Address me as'), findsOneWidget);
+    expect(chip('Male').selected, isTrue);
+
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Female'));
+    await tester.pumpAndSettle();
+    expect(api.saved, ['female']);
+    expect(chip('Female').selected, isTrue);
+
+    api.failSave = true;
+    await tester.tap(find.widgetWithText(ChoiceChip, 'Not set'));
+    await tester.pumpAndSettle();
+    expect(chip('Female').selected, isTrue);
+    expect(chip('Not set').selected, isFalse);
   });
 }
