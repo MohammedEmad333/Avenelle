@@ -1,18 +1,18 @@
 # Android cloud provider validation
 
-**Status:** PRV-01 and PRV-08 passed; the remaining cases are pending. Record device, Android version, build SHA, APK SHA-256, backend commit and results. Use synthetic accounts and messages. Never record or paste a provider key.
+**Status:** PRV-01 to PRV-05, PRV-07 and PRV-08 passed. PRV-06 failed on dialect and gender on 2026-12-20 and passed through the API after the persona and address change on 2026-12-21; the on-screen reply is still to be confirmed. Record device, Android version, build SHA, APK SHA-256, backend commit and results. Use synthetic accounts and messages. Never record or paste a provider key.
 
 Automated coverage: backend tests for attestation, consent, allowlist, account isolation, memory refusal, quota redaction and streaming through a fake Gemini transport; Flutter tests for the key dialog, opt-in switch, stale-choice reset and request bodies for mock, cloud and voice turns. Physical cases verify the real Google route and the user-visible flow.
 
 | Case | Steps | Expected | Result |
 |---|---|---|---|
 | PRV-01 Attested key and typed chat | Register a synthetic account, add a Gemini key with the no-billing attestation, turn on Gemini for typed chat, send a typed message. | Gemini status shows the free tier is ready, the active model becomes `gemini-3.1-flash-lite`, and the reply streams to completion. | Pass (2026-12-18, see record) |
-| PRV-02 Missing attestation | Save the key without ticking the attestation. | No opt-in switch; Gemini stays unavailable and chat stays on the mock provider. | Pending |
-| PRV-03 Disclosure and opt-out | Read the switch disclosure in English and Arabic, then turn the switch off and send a message. | Disclosure names Google and free-tier product improvement; the next reply uses the mock provider. | Pending |
-| PRV-04 Key removal and sign-out | Remove the key, then sign out and back in. | The switch disappears and cloud chat is off after each step. | Pending |
-| PRV-05 Voice and memory isolation | With Gemini on, run a voice conversation turn and enable memory for a chat. | Voice turns use the mock provider; no memory reaches Gemini. | Pending |
-| PRV-06 Arabic RTL and dialect | In Arabic, send a Palestinian-dialect message and review the settings layout. | Layout stays usable in RTL; the reply follows the user's dialect. Record any gendered second-person forms. | Pending |
-| PRV-07 Provider failure | Exhaust or revoke the key at Google, then send a message. | The app shows a generic generation failure; no key or vendor error text appears. | Pending |
+| PRV-02 Missing attestation | Save the key without ticking the attestation; then, if the billing check is configured, verify billing with Google. | No opt-in switch before the check, and settings ask for a Google check or the confirmation; chat stays on the mock provider. After a `free` result the opt-in switch appears. | Pass (2026-12-19/20, see record) |
+| PRV-03 Disclosure and opt-out | Read the switch disclosure in English and Arabic, then turn the switch off and send a message. | Disclosure names Google and free-tier product improvement; the next reply uses the mock provider. | Pass (2026-12-19, see record) |
+| PRV-04 Key removal and sign-out | Remove the key, then sign out and back in. | The switch disappears and cloud chat is off after each step. | Pass (2026-12-19, see record) |
+| PRV-05 Voice and memory isolation | With Gemini on, run a voice conversation turn and enable memory for a chat. | Voice turns use the mock provider; no memory reaches Gemini. | Pass (2026-12-19/20, see record) |
+| PRV-06 Arabic RTL and dialect | In Arabic, send a Palestinian-dialect message and review the settings layout. | Layout stays usable in RTL; the reply follows the user's dialect. Record any gendered second-person forms. | Fail (2026-12-20, see record) |
+| PRV-07 Provider failure | Exhaust or revoke the key at Google, then send a message. | The app shows a generic generation failure; no key or vendor error text appears. | Pass with a synthetic invalid key (2026-12-19, see record) |
 | PRV-08 Google billing check | With the billing check configured, tap Verify billing with Google, sign in with the account that owns the key's project and grant both read-only scopes, then return to Avenelle. | Google sign-in opens in the browser; the result page names the outcome; on return, settings show the verification date, or that Gemini is off for a billed project. | Pass (2026-12-18, see record) |
 
 ## 2026-12-18 owner smoke test
@@ -30,6 +30,25 @@ On the same device, a debug APK built from `feat/google-billing-check` commit `b
 A new synthetic account held the owner's attested Gemini key. Settings showed "Billing not verified by Google yet." Tapping Verify billing with Google opened Chrome at `accounts.google.com`. The owner signed in and granted both read-only scopes. The callback returned 200, the result page said the key's project has no billing, and the API recorded `billing_status=free`. On return to Avenelle, settings showed "Google verified: no billing on this key's project (2026-12-18)". This records PRV-08 for the free outcome only; the billed outcome and a cancelled consent were not checked on the device.
 
 The run found two defects, both fixed in `937f707` before merge. The uvicorn access log recorded the callback's one-time `code` and `state`; they are now redacted, which was confirmed on the live server. The sign-in notice also stayed visible after the result arrived; it now clears when the app resumes. The consent screen named the OAuth client's existing project, "NOVA AI"; Avenelle needs its own client or consent-screen name before users outside the test list sign in.
+
+## 2026-12-19/20 remaining cases
+
+On the same device, debug APKs built from `feat/google-verified-enables-gemini` were installed as updates, keeping app data: `c23bc9014e51d5d109c3ee2bc7b68b8f827a39bb` (APK SHA-256 `57b8b23f24f60998f8985eac096cdae4d3236aa591094683f836fad6e2d4e906`), then `bb37eb8` with the banner fix below (APK SHA-256 `13252e08a029e8459e091760de62080b5d5a3c98d0c4d0bae6658ff8d35c41be`). The local API ran the same branch. Two synthetic accounts held the owner's Gemini key, stored through the API: account A with the attestation and account B without it. A third, synthetic invalid key was used only for PRV-07.
+
+- **PRV-02.** Account B showed no opt-in switch, chat used the mock model, and settings said to verify billing with Google or save the key again with the confirmation. After the owner completed the Google check (callback 200, `billing_status=free`, `free_tier_attested=false`), settings showed "Free tier ready.", the verification date and the opt-in switch.
+- **PRV-03.** The English and Arabic disclosures name Google and free-tier product improvement. With the switch on, a reply came from Gemini; after turning it off, the next reply was the mock's fixed text.
+- **PRV-04.** Removing the key in settings hid the switch. With the key stored again and the switch on, signing out and back in left the switch off.
+- **PRV-05.** With memory enabled and Gemini on, a typed turn was answered by Gemini and accepted by the API, so it was sent without memory. A voice turn ("Can you hear me") was answered by the mock provider through a voice session.
+- **PRV-06.** The settings and memory screens stayed usable in RTL. Gemini answered a Palestinian-dialect message ("شو رأيك نطلع مشوار بكرا؟") in Arabic, but in formal Arabic rather than the user's dialect, and used the masculine "أين تفضل" despite the prompt's instruction to avoid gendered second-person forms. Result: fail. The owner then stated that Avenelle's persona is female and the owner is male; the prompt is to be revised.
+- **PRV-07.** With a synthetic invalid key stored, the app showed only the generic "Couldn't complete the reply. Try again." with Retry, and the API logged only "Chat generation failed". The owner's real key was not revoked.
+
+Defects found:
+
+- The chat banner said "Mock provider active … simulated replies" while Gemini answered typed chat. Fixed in `bb37eb8` and confirmed on the device in English and Arabic.
+- In RTL, left-to-right text is laid out right-to-left: English messages show trailing punctuation on the wrong side (`?Hello`), and the verification date appears as `(20-12-2026)`. Open.
+- On the Arabic memory screen, the Category label overlaps the search field. Open.
+- A voice listen with no speech shows "An error occurred" as its heading. Open; this is wording only.
+- USB disconnects drop the `adb reverse` port forward, and the app then reports the connection as unavailable. This is expected for this development setup.
 
 ## 2026-12-21 PRV-06 rerun with persona and address
 

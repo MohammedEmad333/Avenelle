@@ -24,6 +24,11 @@ const _translations = <String, (String, String)>{
     'Used for words that change with gender in Arabic replies, and sent with your messages to the chat model.',
     'تُستخدم للكلمات التي تتغيّر حسب الجنس في الردود العربية، وتُرسل مع رسائلك إلى نموذج المحادثة.',
   ),
+  'geminiActive': ('Google Gemini active', 'Google Gemini نشط'),
+  'geminiActiveDetail': (
+    'Avenelle is an AI assistant. Typed replies come from Google Gemini; voice and memory stay on the mock provider.',
+    'أفينيل مساعدة بالذكاء الاصطناعي. الردود المكتوبة من Google Gemini، والصوت والذاكرة يبقيان على المزوّد التجريبي.',
+  ),
   'mockDetail': (
     'Avenelle is an AI assistant. This demo generates simulated replies.',
     'أفينيل مساعدة بالذكاء الاصطناعي. الردود في هذه النسخة تجريبية.',
@@ -118,6 +123,11 @@ const _translations = <String, (String, String)>{
   'geminiReady': (
     'Free tier ready. You confirmed this key has no billing.',
     'الاستخدام المجاني جاهز. أكّدت أن هذا المفتاح بلا فوترة.',
+  ),
+  'geminiReadyVerified': ('Free tier ready.', 'الاستخدام المجاني جاهز.'),
+  'geminiNeedsCheck': (
+    'Verify billing with Google, or save the key again with the no-billing confirmation, to use Gemini.',
+    'تحقّق من الفوترة عبر Google، أو احفظ المفتاح مجددًا مع تأكيد عدم وجود فوترة، لاستخدام Gemini.',
   ),
   'geminiNeedsKey': (
     'Add a key from a Google project without billing to use Gemini.',

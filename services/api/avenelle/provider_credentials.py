@@ -113,8 +113,11 @@ def status(request: Request, digest: Digest) -> list[ProviderStatus]:
     gemini = rows.get("gemini")
     vault = request.app.state.credential_vault
     gemini_ready = gemini_route_available(
-        vault is not None, gemini is not None, stored.get("gemini") is True
-    ) and (gemini is None or gemini.billing_status != "billed")
+        vault is not None,
+        gemini is not None,
+        stored.get("gemini") is True,
+        gemini.billing_status if gemini else None,
+    )
     return [
         ProviderStatus(
             id="mock",

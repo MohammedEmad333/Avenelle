@@ -1,8 +1,9 @@
-"""Per-request authorization of the owner-attested Gemini free-tier text route.
+"""Per-request authorization of the Gemini free-tier text route.
 
 A cloud route exists only for one request: it needs the caller's stored Gemini
-credential, the owner's attestation that the key's Google project has no billing
-account, an allowlisted free model, and the caller's explicit cloud consent.
+credential, billing evidence for that key (a Google check reporting no billing,
+or the owner's attestation while Google has not reported billing), an
+allowlisted free model, and the caller's explicit cloud consent.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -19,6 +20,7 @@ from avenelle.provider_adapters import (
     DiscoveredModel,
     Eligibility,
     TextAdapter,
+    gemini_key_eligible,
 )
 from avenelle.provider_credentials import CredentialVault, owned_credential
 from avenelle.schema import provider_credentials as credentials
@@ -46,10 +48,8 @@ def resolve(
                 credentials.c.billing_status,
             ).where(owned_credential(owner, "gemini"))
         ).one_or_none()
-    if (
-        row is None
-        or row.free_tier_attested is not True
-        or row.billing_status == "billed"
+    if row is None or not gemini_key_eligible(
+        row.free_tier_attested is True, row.billing_status
     ):
         raise RouteDenied
     try:

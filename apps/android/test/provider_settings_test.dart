@@ -69,7 +69,8 @@ class TestProviderStatusApi implements ProviderStatusApi {
     mock,
     gemini(
       stored: stored,
-      available: stored && attested && billing != 'billed',
+      available:
+          stored && billing != 'billed' && (attested || billing == 'free'),
       billing: billing,
       checkable: checkable,
     ),
@@ -263,5 +264,23 @@ void main() {
       find.text('Could not start the Google check. Try again.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('Google verification enables an unconfirmed key', (tester) async {
+    final api = TestProviderStatusApi(checkable: true);
+    await show(tester, api, browser: FakeBrowser());
+    expect(
+      find.textContaining('Verify billing with Google, or save'),
+      findsOneWidget,
+    );
+    expect(find.byType(SwitchListTile), findsNothing);
+
+    api.billing = 'free';
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(find.text('Free tier ready.'), findsOneWidget);
+    expect(find.textContaining('You confirmed'), findsNothing);
+    expect(find.byType(SwitchListTile), findsOneWidget);
   });
 }

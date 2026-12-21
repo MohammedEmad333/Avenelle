@@ -35,9 +35,19 @@ GEMINI_FREE_MODELS: dict[str, int] = {"gemini-3.1-flash-lite": 1_048_576}
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
 
 
-def gemini_route_available(has_vault: bool, stored: bool, attested: bool) -> bool:
-    """The owner-attested Gemini route needs credential storage and a confirmed key."""
-    return has_vault and stored and attested
+def gemini_key_eligible(attested: bool, billing_status: str | None) -> bool:
+    """A key is eligible once Google reports no billing, or on the owner's
+    attestation while Google has not reported billing (ADR 0010, ADR 0011)."""
+    if billing_status == "billed":
+        return False
+    return billing_status == "free" or attested
+
+
+def gemini_route_available(
+    has_vault: bool, stored: bool, attested: bool, billing_status: str | None
+) -> bool:
+    """The Gemini route needs credential storage and an eligible key."""
+    return has_vault and stored and gemini_key_eligible(attested, billing_status)
 
 
 class ProviderFailure(Exception):
