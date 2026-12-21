@@ -14,6 +14,7 @@ Automated coverage: backend tests for attestation, consent, allowlist, account i
 | PRV-06 Arabic RTL and dialect | In Arabic, send a Palestinian-dialect message and review the settings layout. | Layout stays usable in RTL; the reply follows the user's dialect. Record any gendered second-person forms. | Fail (2026-12-20, see record) |
 | PRV-07 Provider failure | Exhaust or revoke the key at Google, then send a message. | The app shows a generic generation failure; no key or vendor error text appears. | Pass with a synthetic invalid key (2026-12-19, see record) |
 | PRV-08 Google billing check | With the billing check configured, tap Verify billing with Google, sign in with the account that owns the key's project and grant both read-only scopes, then return to Avenelle. | Google sign-in opens in the browser; the result page names the outcome; on return, settings show the verification date, or that Gemini is off for a billed project. | Pass (2026-12-18, see record) |
+| PRV-09 Groq backup | Add a Groq key with the free-plan confirmation, turn on Gemini and then "Use Groq when Gemini is busy", and send messages while Gemini returns 503. | The reply comes from Groq, the app says "Gemini was busy, so Groq answered.", and Arabic keeps the dialect and address. With the switch off, the busy message appears and nothing reaches Groq. |
 
 ## 2026-12-18 owner smoke test
 
