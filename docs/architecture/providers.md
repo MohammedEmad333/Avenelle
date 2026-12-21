@@ -17,6 +17,12 @@ Gemini's catalog does not prove a free project. Google API key ownership and the
 
 The parser normalizes bounded SSE frames to text deltas and treats truncation, vendor errors, redirects and malformed events as failures. The adapter only retries once when a connection was never established. It never changes providers and it will not retry after a response opens. Cancel or timeout closes the HTTP response. The existing Avenelle chat reservation applies per-account quota, character-based accounting and the database zero-cost constraint. The Android status page exposes the mock limit and omits unverified vendor quotas. A vendor token ledger would need verified usage semantics before live rollout.
 
+## Failures and retry
+
+Provider overload (HTTP 503 or a connection failure), rate limits (402 or 429) and timeouts that happen before any text arrives end the stream with the `provider_busy` error. Other failures, and any failure after text has streamed, end with `generation_failed`; the stream deadline ends with `timeout`. Raw provider errors are never returned.
+
+A failed turn keeps the user's message. The app's Retry sends the same text with `retry: true`; the server accepts it only when the conversation's latest turn failed or timed out and its last message is that user message, then reuses the message instead of storing it again. Otherwise it returns 409. Avenelle does not fall back to a different provider: each provider needs its own key and consent.
+
 ## Persona, dialect and address
 
 Cloud replies use one system prompt built from the request's tone and the account's address preference. Avenelle is female and refers to herself with feminine Arabic forms. Replies follow the language of the latest message. Arabic replies mirror the user's variety: a colloquial dialect such as Palestinian gets the same dialect, and Modern Standard Arabic gets Modern Standard Arabic. A short Palestinian example shows both rules.
