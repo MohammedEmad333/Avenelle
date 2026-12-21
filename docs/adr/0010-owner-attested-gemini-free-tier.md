@@ -37,7 +37,7 @@ The existing Avenelle daily generation limit, zero-cost database constraint, ada
 - An attestation is a claim, not proof. A project that gains billing could incur charges. Users must keep the key in a project without billing and should set a budget alert if billing is ever added.
 - Google may use free-tier chat text to improve its products. This conflicts with the zero-retention preference and is accepted only with disclosure and opt-in.
 - Google can change free-tier models, quotas or terms. The allowlist must be reviewed before adding models and when Google's pricing page changes.
-- Prompting reduces but does not remove gendered Arabic forms in replies.
+- Prompting reduces but does not remove gendered Arabic forms in replies. Since migration 0008, accounts can choose male or female address, which the prompt uses instead of avoiding gendered forms (see [providers](../architecture/providers.md#persona-dialect-and-address)).
 
 ## References
 
