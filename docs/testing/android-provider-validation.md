@@ -30,3 +30,20 @@ On the same device, a debug APK built from `feat/google-billing-check` commit `b
 A new synthetic account held the owner's attested Gemini key. Settings showed "Billing not verified by Google yet." Tapping Verify billing with Google opened Chrome at `accounts.google.com`. The owner signed in and granted both read-only scopes. The callback returned 200, the result page said the key's project has no billing, and the API recorded `billing_status=free`. On return to Avenelle, settings showed "Google verified: no billing on this key's project (2026-12-18)". This records PRV-08 for the free outcome only; the billed outcome and a cancelled consent were not checked on the device.
 
 The run found two defects, both fixed in `937f707` before merge. The uvicorn access log recorded the callback's one-time `code` and `state`; they are now redacted, which was confirmed on the live server. The sign-in notice also stayed visible after the result arrived; it now clears when the app resumes. The consent screen named the OAuth client's existing project, "NOVA AI"; Avenelle needs its own client or consent-screen name before users outside the test list sign in.
+
+## 2026-12-21 PRV-06 rerun with persona and address
+
+On the Xiaomi 2201116SC (Android 13), a debug APK built from `feat/persona-and-address` commit `b36b1eecdb8343413f90aab5a12648c4a4e4bf7d` (APK SHA-256 `fa87c00de11afeb4a856a9035bc19469d36e77e299295b74411ed8ece4bbb873`) ran against a local API on the same commit with migration 0008 applied.
+
+A new synthetic account held the owner's attested Gemini key. Settings showed **Address me as** set to Not set, loaded from `GET /v1/auth/me`. Choosing Male sent `PATCH /v1/auth/me` and the server then reported `male`. Gemini for typed chat was turned on.
+
+Google returned 503 "This model is currently experiencing high demand" for most requests during the run, so both messages typed on the phone ended with "Avenelle couldn't finish that response." The same account then sent the test message through the API on the same server:
+
+- «شو رأيك نطلع مشوار بكرا؟» → «فكرة بتجنن! أنا جاهزة ومتحمسة كتير. وين حابب نروح بكرا؟ اقترح مكان وأنا معك.»
+
+The reply is Palestinian dialect, addresses the user as male (حابب) and uses feminine self-reference (جاهزة، متحمسة). PRV-06 dialect and gender pass. The on-screen reply still needs a run while Gemini has capacity.
+
+Defects found:
+
+- **Retry does not resend.** After a failed reply, Retry reloads history only; the user must type the message again.
+- **Provider overload looks like a generic failure.** A Gemini 503 shows the same error as any other failure, with no hint to try again later.
