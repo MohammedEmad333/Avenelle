@@ -37,6 +37,13 @@ void main() {
             'address': accountAddress,
           }),
         );
+      } else if (request.uri.path.endsWith('/generations') &&
+          body!['message'] == 'busy') {
+        response.headers.contentType = ContentType('text', 'event-stream');
+        response.write(
+          'event: started\ndata: {"id":"x","model":"m"}\n\n'
+          'event: error\ndata: {"code":"provider_busy"}\n\n',
+        );
       } else if (request.uri.path.endsWith('/generations')) {
         response.headers.contentType = ContentType('text', 'event-stream');
         response.write(
@@ -140,5 +147,20 @@ void main() {
     expect(await api.address(), 'male');
     await expectLater(api.setAddress('other'), throwsA(isA<ApiFailure>()));
     expect(requests.where((r) => r.$1 == 'PATCH'), hasLength(1));
+  });
+
+  test('retries are flagged and busy providers have their own error', () async {
+    final api = HttpChatApi(Uri.parse('http://127.0.0.1:${server.port}'));
+    await api.authenticate('a@example.com', 'x' * 16, register: false);
+    await api.generate('chat', 'id-1', 'hello', 'balanced').drain<void>();
+    expect(lastGeneration().containsKey('retry'), isFalse);
+    await api
+        .generate('chat', 'id-2', 'hello', 'balanced', retry: true)
+        .drain<void>();
+    expect(lastGeneration()['retry'], isTrue);
+    await expectLater(
+      api.generate('chat', 'id-3', 'busy', 'balanced').drain<void>(),
+      throwsA(isA<ApiFailure>().having((e) => e.code, 'code', 'provider_busy')),
+    );
   });
 }
