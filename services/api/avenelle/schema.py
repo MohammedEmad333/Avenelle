@@ -64,7 +64,8 @@ provider_credentials = Table(
     Column("billing_status", String(8)),
     Column("billing_checked_at", DateTime(timezone=True)),
     CheckConstraint(
-        "provider IN ('gemini', 'openrouter')", name="ck_provider_credentials_provider"
+        "provider IN ('gemini', 'openrouter', 'groq')",
+        name="ck_provider_credentials_provider",
     ),
     CheckConstraint(
         "billing_status IS NULL OR billing_status IN ('free', 'billed')",

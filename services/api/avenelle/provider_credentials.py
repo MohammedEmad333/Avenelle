@@ -16,6 +16,7 @@ from avenelle.auth import owner_for_session, session_digest, throttle
 from avenelle.chat_store import DAILY_GENERATIONS
 from avenelle.provider_adapters import (
     DEFAULT_GEMINI_MODEL,
+    DEFAULT_GROQ_MODEL,
     ProviderName,
     gemini_route_available,
 )
@@ -76,7 +77,7 @@ class CredentialInput(BaseModel):
 
 
 class ProviderStatus(BaseModel):
-    id: Literal["mock", "gemini", "openrouter"]
+    id: Literal["mock", "gemini", "openrouter", "groq"]
     target: Literal["mock", "cloud"]
     text_streaming: bool
     model: str | None
@@ -112,6 +113,7 @@ def status(request: Request, digest: Digest) -> list[ProviderStatus]:
     stored = {name: row.free_tier_attested for name, row in rows.items()}
     gemini = rows.get("gemini")
     vault = request.app.state.credential_vault
+    groq_ready = vault is not None and stored.get("groq") is True
     gemini_ready = gemini_route_available(
         vault is not None,
         gemini is not None,
@@ -147,6 +149,16 @@ def status(request: Request, digest: Digest) -> list[ProviderStatus]:
             daily_requests=DAILY_GENERATIONS if gemini_ready else None,
         ),
         ProviderStatus(
+            id="groq",
+            target="cloud",
+            text_streaming=True,
+            model=DEFAULT_GROQ_MODEL,
+            credential_configured="groq" in stored,
+            eligibility="available" if groq_ready else "disabled",
+            free_tier_attested=stored.get("groq") is True,
+            daily_requests=DAILY_GENERATIONS if groq_ready else None,
+        ),
+        ProviderStatus(
             id="openrouter",
             target="cloud",
             text_streaming=True,
@@ -172,8 +184,8 @@ def replace(
     key = data.key.get_secret_value()
     if not key.isascii() or any(not 33 <= ord(char) <= 126 for char in key):
         raise HTTPException(422, "Invalid request")
-    # Only Gemini has an owner-attested free-tier route.
-    attested = provider == "gemini" and data.free_tier_attested
+    # Gemini and Groq have owner-attested free-tier routes; OpenRouter does not.
+    attested = provider in ("gemini", "groq") and data.free_tier_attested
     revision = uuid4()
     sealed = vault.seal(owner, provider, revision, key)
     with state.engine.begin() as connection:

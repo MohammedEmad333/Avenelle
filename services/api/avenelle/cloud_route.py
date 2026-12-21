@@ -1,11 +1,14 @@
-"""Per-request authorization of the Gemini free-tier text route.
+"""Per-request authorization of the free-tier text routes (Gemini and Groq).
 
-A cloud route exists only for one request: it needs the caller's stored Gemini
-credential, billing evidence for that key (a Google check reporting no billing,
-or the owner's attestation while Google has not reported billing), an
-allowlisted free model, and the caller's explicit cloud consent.
+A cloud route exists only for one request: it needs the caller's stored
+credential for the model's provider, billing evidence for that key, an
+allowlisted free model, and the caller's explicit cloud consent. For Gemini the
+evidence is a Google check reporting no billing, or the owner's attestation
+while Google has not reported billing. For Groq it is the owner's attestation
+that the key's account is on the free plan.
 """
 
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
@@ -15,11 +18,12 @@ from sqlalchemy.engine import Engine
 
 from avenelle.inference import Provider, RouteDenied
 from avenelle.provider_adapters import (
-    GEMINI_FREE_MODELS,
+    FREE_MODELS,
     ApprovedTextProvider,
     DiscoveredModel,
     Eligibility,
     TextAdapter,
+    free_model_provider,
     gemini_key_eligible,
 )
 from avenelle.provider_credentials import CredentialVault, owned_credential
@@ -35,9 +39,10 @@ def resolve(
     model: str,
     *,
     allow_cloud: bool,
-    adapter: TextAdapter | None = None,
+    adapters: Mapping[str, TextAdapter] | None = None,
 ) -> Provider:
-    if not allow_cloud or vault is None or model not in GEMINI_FREE_MODELS:
+    provider = free_model_provider(model)
+    if not allow_cloud or vault is None or provider is None:
         raise RouteDenied
     with engine.connect() as connection:
         row = connection.execute(
@@ -46,21 +51,22 @@ def resolve(
                 credentials.c.sealed,
                 credentials.c.free_tier_attested,
                 credentials.c.billing_status,
-            ).where(owned_credential(owner, "gemini"))
+            ).where(owned_credential(owner, provider))
         ).one_or_none()
     if row is None or not gemini_key_eligible(
         row.free_tier_attested is True, row.billing_status
     ):
+        # Groq has no billing check, so its rule reduces to the attestation.
         raise RouteDenied
     try:
-        key = vault.unseal(owner, "gemini", row.revision, row.sealed)
+        key = vault.unseal(owner, provider, row.revision, row.sealed)
     except (InvalidTag, UnicodeDecodeError, ValueError):
         raise RouteDenied from None
     now = datetime.now(UTC)
     evidence = Eligibility(
         owner=str(owner),
         credential_revision=str(row.revision),
-        provider="gemini",
+        provider=provider,
         model=model,
         capability="text",
         checked_at=now,
@@ -70,10 +76,10 @@ def resolve(
         zero_price=True,
     )
     return ApprovedTextProvider(
-        adapter or TextAdapter("gemini"),
+        (adapters or {}).get(provider) or TextAdapter(provider),
         key,
         str(owner),
         str(row.revision),
-        DiscoveredModel(model, GEMINI_FREE_MODELS[model], False),
+        DiscoveredModel(model, FREE_MODELS[provider][model], False),
         evidence,
     )

@@ -21,7 +21,9 @@ The parser normalizes bounded SSE frames to text deltas and treats truncation, v
 
 Provider overload (HTTP 503 or a connection failure), rate limits (402 or 429) and timeouts that happen before any text arrives end the stream with the `provider_busy` error. Other failures, and any failure after text has streamed, end with `generation_failed`; the stream deadline ends with `timeout`. Raw provider errors are never returned.
 
-A failed turn keeps the user's message. The app's Retry sends the same text with `retry: true`; the server accepts it only when the conversation's latest turn failed or timed out and its last message is that user message, then reuses the message instead of storing it again. Otherwise it returns 409. Avenelle does not fall back to a different provider: each provider needs its own key and consent.
+A failed turn keeps the user's message. The app's Retry sends the same text with `retry: true`; the server accepts it only when the conversation's latest turn failed or timed out and its last message is that user message, then reuses the message instead of storing it again. Otherwise it returns 409.
+
+Avenelle never switches providers on its own. The one exception is the opt-in Groq backup in [ADR 0012](../adr/0012-groq-backup-provider.md): when the user has turned it on and Gemini is busy before any text, Groq's `openai/gpt-oss-120b` answers once, the stream emits a `provider` event naming it, and the app says Groq answered.
 
 ## Persona, dialect and address
 

@@ -3,7 +3,7 @@
   "info": {
     "title": "Avenelle API",
     "description": "Independent backend for the Avenelle Android companion.",
-    "version": "0.9.0"
+    "version": "0.10.0"
   },
   "paths": {
     "/v1/auth/register": {
@@ -1016,6 +1016,9 @@
             "id": "UUID",
             "model": "model identifier"
           },
+          "provider": {
+            "model": "backup model that answers instead"
+          },
           "delta": {
             "text": "plain text fragment"
           },
@@ -1183,7 +1186,8 @@
             "schema": {
               "enum": [
                 "gemini",
-                "openrouter"
+                "openrouter",
+                "groq"
               ],
               "type": "string",
               "title": "Provider"
@@ -1235,7 +1239,8 @@
             "schema": {
               "enum": [
                 "gemini",
-                "openrouter"
+                "openrouter",
+                "groq"
               ],
               "type": "string",
               "title": "Provider"
@@ -2695,7 +2700,8 @@
             "enum": [
               "mock",
               "gemini",
-              "openrouter"
+              "openrouter",
+              "groq"
             ],
             "title": "Id"
           },
@@ -2967,6 +2973,18 @@
             "type": "boolean",
             "title": "Retry",
             "default": false
+          },
+          "backup_model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Backup Model"
           }
         },
         "additionalProperties": false,

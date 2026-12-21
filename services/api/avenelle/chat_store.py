@@ -253,7 +253,10 @@ def active(engine: Engine, turn: Turn) -> bool:
         )
 
 
-def finish(engine: Engine, turn: Turn, status: str, answer: str) -> str:
+def finish(
+    engine: Engine, turn: Turn, status: str, answer: str, model: str | None = None
+) -> str:
+    """Records the outcome; model names the backup when it answered instead."""
     with engine.begin() as connection:
         if status == "completed" and not (
             session_active(connection, turn)
@@ -263,7 +266,11 @@ def finish(engine: Engine, turn: Turn, status: str, answer: str) -> str:
         final_status = connection.scalar(
             update(generations)
             .where(turn.predicate(), generations.c.status == "running")
-            .values(status=status, output_chars=len(answer))
+            .values(
+                status=status,
+                output_chars=len(answer),
+                **({"model": model} if model else {}),
+            )
             .returning(generations.c.status)
         )
         if final_status is None:

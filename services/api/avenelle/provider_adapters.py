@@ -20,10 +20,11 @@ from avenelle.inference import (
     Tone,
 )
 
-ProviderName = Literal["gemini", "openrouter"]
+ProviderName = Literal["gemini", "openrouter", "groq"]
 ENDPOINTS: dict[ProviderName, str] = {
     "gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
     "openrouter": "https://openrouter.ai/api/v1",
+    "groq": "https://api.groq.com/openai/v1",
 }
 MODEL_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_./:-]{0,79}")
 MAX_CATALOG_BYTES = 2_000_000
@@ -33,6 +34,20 @@ MAX_EVIDENCE_AGE = timedelta(hours=1)
 # reviewed on 2026-12-18; re-review before adding a model.
 GEMINI_FREE_MODELS: dict[str, int] = {"gemini-3.1-flash-lite": 1_048_576}
 DEFAULT_GEMINI_MODEL = "gemini-3.1-flash-lite"
+# Groq's free plan has rate limits and no charges. gpt-oss-120b handled the
+# Arabic persona prompt best in a 2026-12-21 comparison with qwen3.8-27b and
+# allam-2-7b; re-review before adding a model.
+GROQ_FREE_MODELS: dict[str, int] = {"openai/gpt-oss-120b": 131_072}
+DEFAULT_GROQ_MODEL = "openai/gpt-oss-120b"
+FREE_MODELS: dict[ProviderName, dict[str, int]] = {
+    "gemini": GEMINI_FREE_MODELS,
+    "groq": GROQ_FREE_MODELS,
+}
+
+
+def free_model_provider(model: str) -> ProviderName | None:
+    """The provider whose free-tier allowlist holds the model, if any."""
+    return next((name for name, models in FREE_MODELS.items() if model in models), None)
 
 
 def gemini_key_eligible(attested: bool, billing_status: str | None) -> bool:
@@ -329,7 +344,7 @@ class TextAdapter:
             base = base.removesuffix("/openai")
         headers = (
             {"Authorization": f"Bearer {key}"}
-            if self.provider == "openrouter"
+            if self.provider != "gemini"
             else {"x-goog-api-key": key}
         )
         try:
@@ -367,6 +382,10 @@ class TextAdapter:
             "stream": True,
             "max_tokens": MAX_OUTPUT_TOKENS,
         }
+        if self.provider == "groq":
+            # Keep the model's reasoning out of the reply and keep it quick.
+            payload["include_reasoning"] = False
+            payload["reasoning_effort"] = "low"
         if self.provider == "openrouter":
             payload["provider"] = {
                 "only": [evidence.openrouter_endpoint],

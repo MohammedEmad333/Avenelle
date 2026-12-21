@@ -6,7 +6,11 @@ import httpx2
 from fastapi.testclient import TestClient
 
 from avenelle.main import app
-from avenelle.provider_adapters import DEFAULT_GEMINI_MODEL, TextAdapter
+from avenelle.provider_adapters import (
+    DEFAULT_GEMINI_MODEL,
+    DEFAULT_GROQ_MODEL,
+    TextAdapter,
+)
 from avenelle.provider_credentials import CredentialVault
 
 GEMINI = "/v1/providers/gemini/credential"
@@ -63,7 +67,7 @@ def fake_gemini(monkeypatch, seen: list[httpx2.Request], status: int = 200) -> N
         )
 
     adapter = TextAdapter("gemini", transport=httpx2.MockTransport(handler))
-    monkeypatch.setattr(app.state, "cloud_adapter", adapter)
+    monkeypatch.setitem(app.state.cloud_adapters, "gemini", adapter)
 
 
 def test_gemini_route_requires_attested_key_consent_and_free_model(client, monkeypatch):
@@ -160,3 +164,121 @@ def test_upstream_quota_is_redacted_and_not_retried(client, monkeypatch):
     assert events(response.text)[-1] == ("error", {"code": "provider_busy"})
     assert key not in response.text and "synthetic" not in response.text
     assert len(seen) == 1
+
+
+GROQ = "/v1/providers/groq/credential"
+
+
+def fake_groq(monkeypatch, seen: list[httpx2.Request]) -> None:
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request)
+        return httpx2.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content=b'data: {"choices":[{"delta":{"content":"From Groq"}}]}\n\n'
+            b"data: [DONE]\n\n",
+        )
+
+    adapter = TextAdapter("groq", transport=httpx2.MockTransport(handler))
+    monkeypatch.setitem(app.state.cloud_adapters, "groq", adapter)
+
+
+def test_groq_answers_only_when_gemini_is_busy_and_consent_is_given(
+    client, monkeypatch
+):
+    monkeypatch.setattr(app.state, "credential_vault", CredentialVault(token_bytes(32)))
+    gemini_seen: list[httpx2.Request] = []
+    groq_seen: list[httpx2.Request] = []
+    fake_gemini(monkeypatch, gemini_seen, status=503)
+    fake_groq(monkeypatch, groq_seen)
+    alice = sign_in(client, "erin")
+    chat = client.post(
+        "/v1/chat/conversations", headers=alice, json={"title": "Test"}
+    ).json()["id"]
+    attested = {"key": "synthetic-gemini-value", "free_tier_attested": True}
+    assert client.put(GEMINI, headers=alice, json=attested).status_code == 204
+
+    # No backup requested, or no eligible Groq key: nothing reaches Groq.
+    assert events(turn(client, alice, chat).text)[-1] == (
+        "error",
+        {"code": "provider_busy"},
+    )
+    backup = {"backup_model": DEFAULT_GROQ_MODEL}
+    assert events(turn(client, alice, chat, **backup).text)[-1] == (
+        "error",
+        {"code": "provider_busy"},
+    )
+    assert (
+        client.put(GROQ, headers=alice, json={"key": "synthetic-groq"}).status_code
+        == 204
+    )
+    rows = {r["id"]: r for r in client.get("/v1/providers", headers=alice).json()}
+    assert rows["groq"]["eligibility"] == "disabled"
+    assert events(turn(client, alice, chat, **backup).text)[-1] == (
+        "error",
+        {"code": "provider_busy"},
+    )
+    assert groq_seen == []
+
+    groq_key = {"key": "synthetic-groq", "free_tier_attested": True}
+    assert client.put(GROQ, headers=alice, json=groq_key).status_code == 204
+    rows = {r["id"]: r for r in client.get("/v1/providers", headers=alice).json()}
+    assert rows["groq"]["eligibility"] == "available"
+    assert rows["groq"]["model"] == DEFAULT_GROQ_MODEL
+
+    # Invalid pairings are refused before anything is sent.
+    assert (
+        turn(client, alice, chat, backup_model="gemini-3.1-flash-lite").status_code
+        == 403
+    )
+    assert turn(client, alice, chat, backup_model="llama-paid").status_code == 403
+    assert (
+        turn(
+            client,
+            alice,
+            chat,
+            target="mock",
+            model="avenelle-mock",
+            allow_cloud=False,
+            **backup,
+        ).status_code
+        == 403
+    )
+    assert groq_seen == []
+
+    response = turn(client, alice, chat, **backup)
+    assert [kind for kind, _ in events(response.text)] == [
+        "started",
+        "provider",
+        "delta",
+        "done",
+    ]
+    assert events(response.text)[1] == ("provider", {"model": DEFAULT_GROQ_MODEL})
+    assert len(groq_seen) == 1
+    sent = json.loads(groq_seen[0].content)
+    assert str(groq_seen[0].url) == "https://api.groq.com/openai/v1/chat/completions"
+    assert groq_seen[0].headers["Authorization"] == "Bearer synthetic-groq"
+    assert sent["model"] == DEFAULT_GROQ_MODEL
+    assert sent["include_reasoning"] is False
+    history = client.get(
+        f"/v1/chat/conversations/{chat}/messages", headers=alice
+    ).json()
+    assert history[-1]["text"] == "From Groq"
+
+
+def test_groq_does_not_answer_other_gemini_failures(client, monkeypatch):
+    monkeypatch.setattr(app.state, "credential_vault", CredentialVault(token_bytes(32)))
+    groq_seen: list[httpx2.Request] = []
+    fake_gemini(monkeypatch, [], status=401)
+    fake_groq(monkeypatch, groq_seen)
+    alice = sign_in(client, "frank")
+    chat = client.post(
+        "/v1/chat/conversations", headers=alice, json={"title": "Test"}
+    ).json()["id"]
+    attested = {"key": "synthetic-gemini-value", "free_tier_attested": True}
+    assert client.put(GEMINI, headers=alice, json=attested).status_code == 204
+    groq_key = {"key": "synthetic-groq", "free_tier_attested": True}
+    assert client.put(GROQ, headers=alice, json=groq_key).status_code == 204
+    response = turn(client, alice, chat, backup_model=DEFAULT_GROQ_MODEL)
+    assert events(response.text)[-1] == ("error", {"code": "generation_failed"})
+    assert groq_seen == []

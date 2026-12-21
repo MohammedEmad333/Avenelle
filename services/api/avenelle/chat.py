@@ -32,7 +32,7 @@ from avenelle.inference import (
     Target,
     Tone,
 )
-from avenelle.provider_adapters import ProviderFailure
+from avenelle.provider_adapters import ProviderFailure, free_model_provider
 
 logger = logging.getLogger(__name__)
 # Overload, rate limit and timeout failures that are worth retrying later.
@@ -88,6 +88,9 @@ class TurnInput(BaseModel):
     allow_memory: bool = Field(default=False, strict=True)
     voice_session: UUID | None = None
     retry: bool = Field(default=False, strict=True)
+    # A second free-tier model, from another provider, to answer when the first
+    # one is busy. Sending it is the user's consent to that provider too.
+    backup_model: Annotated[str, StringConstraints(max_length=80)] | None = None
 
 
 class Usage(BaseModel):
@@ -198,6 +201,7 @@ async def stream_turn(
     provider: Provider,
     prompt: tuple[PromptMessage, ...],
     style: Style,
+    backup: Provider | None = None,
 ) -> AsyncIterator[str]:
     deadline = asyncio.get_running_loop().time() + chat_store.GENERATION_SECONDS
     stream = None
@@ -205,6 +209,7 @@ async def stream_turn(
     status = "cancelled"
     answer = ""
     busy = False
+    model = None
     try:
         yield event("started", {"id": str(turn.id), "model": provider.capability.model})
         stream = provider.stream(prompt, style)
@@ -223,6 +228,18 @@ async def stream_turn(
             except StopAsyncIteration:
                 status = "completed" if answer else "failed"
                 break
+            except ProviderFailure as failure:
+                if backup is None or answer or str(failure) not in BUSY_FAILURES:
+                    raise
+                # The first provider was busy before any text: switch once.
+                pending = None
+                with move_on_after(1):
+                    await stream.aclose()
+                model = backup.capability.model
+                stream = backup.stream(prompt, style)
+                backup = None
+                yield event("provider", {"model": model})
+                continue
             pending = None
             if len(answer) + len(chunk) > provider.capability.max_output_chars:
                 status = "failed"
@@ -253,7 +270,7 @@ async def stream_turn(
                         logger.warning("Chat provider cleanup failed")
             try:
                 status = await to_thread.run_sync(
-                    chat_store.finish, engine, turn, status, answer
+                    chat_store.finish, engine, turn, status, answer, model
                 )
             except Exception:  # noqa: BLE001 - Avoid exposing database or conversation content.
                 logger.warning("Chat generation finalization failed")
@@ -272,6 +289,7 @@ async def stream_turn(
     openapi_extra={
         "x-sse-events": {
             "started": {"id": "UUID", "model": "model identifier"},
+            "provider": {"model": "backup model that answers instead"},
             "delta": {"text": "plain text fragment"},
             "done": {"status": ["completed", "cancelled"]},
             "error": {"code": ["timeout", "provider_busy", "generation_failed"]},
@@ -302,6 +320,8 @@ def generate(
         data.target != Target.MOCK or data.allow_cloud
     ):
         raise HTTPException(403, "Voice routing is unavailable")
+    if data.backup_model is not None and data.target != Target.CLOUD:
+        raise HTTPException(403, "A backup model needs a cloud model")
     if data.target == Target.CLOUD and data.allow_memory:
         # Sharing memory with an external provider needs its own consent flow.
         raise HTTPException(403, "Memory is unavailable for cloud models")
@@ -314,7 +334,7 @@ def generate(
                 owner.id,
                 data.model,
                 allow_cloud=data.allow_cloud,
-                adapter=state.cloud_adapter,
+                adapters=state.cloud_adapters,
             )
         else:
             provider = state.models.route(
@@ -322,6 +342,25 @@ def generate(
             )
     except RouteDenied:
         raise HTTPException(403, "Model or route is unavailable") from None
+    backup = None
+    if data.backup_model is not None:
+        if free_model_provider(data.backup_model) in {
+            None,
+            free_model_provider(data.model),
+        }:
+            raise HTTPException(403, "Model or route is unavailable")
+        try:
+            backup = cloud_route.resolve(
+                engine,
+                state.credential_vault,
+                owner.id,
+                data.backup_model,
+                allow_cloud=data.allow_cloud,
+                adapters=state.cloud_adapters,
+            )
+        except RouteDenied:
+            # Without an eligible backup key, nothing is sent to that provider.
+            backup = None
     turn = Turn(owner.id, conversation, data.id, digest, data.voice_session)
     prompt = chat_store.reserve(
         engine,
@@ -332,7 +371,14 @@ def generate(
         retry=data.retry,
     )
     return StreamingResponse(
-        stream_turn(engine, turn, provider, prompt, Style(data.tone, owner.address)),
+        stream_turn(
+            engine,
+            turn,
+            provider,
+            prompt,
+            Style(data.tone, owner.address),
+            backup,
+        ),
         media_type="text/event-stream",
         headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"},
     )

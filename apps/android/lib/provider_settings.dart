@@ -91,6 +91,11 @@ class _ProviderSettingsState extends State<ProviderSettings>
         !gemini.any((p) => p.available && p.model == widget.api.cloudModel)) {
       widget.api.cloudModel = null;
     }
+    final groq = providers.where((provider) => provider.id == 'groq');
+    if (widget.api.backupModel != null &&
+        !groq.any((p) => p.available && p.model == widget.api.backupModel)) {
+      widget.api.backupModel = null;
+    }
     return providers;
   }
 
@@ -113,15 +118,16 @@ class _ProviderSettingsState extends State<ProviderSettings>
     }
   }
 
-  Future<void> _editKey() async {
+  Future<void> _editKey(String provider) async {
     final result = await showDialog<(String, bool)>(
       context: context,
-      builder: (context) => _GeminiKeyDialog(arabic: widget.arabic),
+      builder: (context) =>
+          _KeyDialog(arabic: widget.arabic, provider: provider),
     );
     if (result case (final key, final attested)) {
       await _run(
         () => widget.api.saveCredential(
-          'gemini',
+          provider,
           key,
           freeTierAttested: attested,
         ),
@@ -162,10 +168,11 @@ class _ProviderSettingsState extends State<ProviderSettings>
                   child: Text(active),
                 ),
               for (final provider in providers)
-                if (provider.id == 'gemini')
-                  _gemini(provider)
-                else
-                  _status(provider),
+                switch (provider.id) {
+                  'gemini' => _gemini(provider),
+                  'groq' => _groq(provider),
+                  _ => _status(provider),
+                },
               if (_error case final String error)
                 Text(
                   error,
@@ -268,7 +275,7 @@ class _ProviderSettingsState extends State<ProviderSettings>
           spacing: 8,
           children: [
             OutlinedButton(
-              onPressed: _busy ? null : _editKey,
+              onPressed: _busy ? null : () => _editKey('gemini'),
               child: Text(
                 tr(
                   provider.credentialConfigured ? 'geminiReplace' : 'geminiAdd',
@@ -294,6 +301,65 @@ class _ProviderSettingsState extends State<ProviderSettings>
     );
   }
 
+  Widget _groq(ProviderStatus provider) {
+    final model = provider.model;
+    final enabled = provider.available && model != null;
+    final geminiOn = widget.api.cloudModel != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: const Icon(Icons.cloud_outlined),
+          title: const Text('Groq'),
+          subtitle: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(tr(enabled ? 'groqReady' : 'groqNeedsKey')),
+              Text(
+                tr(
+                  provider.credentialConfigured
+                      ? 'providerKeyStored'
+                      : 'providerKeyMissing',
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (enabled)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(tr('groqUse')),
+            subtitle: Text(tr(geminiOn ? 'groqDisclosure' : 'groqNeedsGemini')),
+            value: geminiOn && widget.api.backupModel == model,
+            onChanged: _busy || !geminiOn
+                ? null
+                : (value) => setState(
+                    () => widget.api.backupModel = value ? model : null,
+                  ),
+          ),
+        Wrap(
+          spacing: 8,
+          children: [
+            OutlinedButton(
+              onPressed: _busy ? null : () => _editKey('groq'),
+              child: Text(
+                tr(provider.credentialConfigured ? 'geminiReplace' : 'groqAdd'),
+              ),
+            ),
+            if (provider.credentialConfigured)
+              TextButton(
+                onPressed: _busy
+                    ? null
+                    : () => _run(() => widget.api.removeCredential('groq')),
+                child: Text(tr('geminiRemove')),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   String _day(ProviderStatus provider) {
     final at = provider.billingCheckedAt?.toLocal();
     if (at == null) return '';
@@ -302,16 +368,19 @@ class _ProviderSettingsState extends State<ProviderSettings>
   }
 }
 
-class _GeminiKeyDialog extends StatefulWidget {
-  const _GeminiKeyDialog({required this.arabic});
+class _KeyDialog extends StatefulWidget {
+  const _KeyDialog({required this.arabic, required this.provider});
 
   final bool arabic;
 
+  /// gemini or groq; picks the title and the no-billing confirmation.
+  final String provider;
+
   @override
-  State<_GeminiKeyDialog> createState() => _GeminiKeyDialogState();
+  State<_KeyDialog> createState() => _KeyDialogState();
 }
 
-class _GeminiKeyDialogState extends State<_GeminiKeyDialog> {
+class _KeyDialogState extends State<_KeyDialog> {
   final _key = TextEditingController();
   bool _attested = false;
 
@@ -327,7 +396,7 @@ class _GeminiKeyDialogState extends State<_GeminiKeyDialog> {
   Widget build(BuildContext context) {
     final key = _key.text.trim();
     return AlertDialog(
-      title: Text(tr('geminiKeyTitle')),
+      title: Text(tr('${widget.provider}KeyTitle')),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -344,7 +413,7 @@ class _GeminiKeyDialogState extends State<_GeminiKeyDialog> {
             CheckboxListTile(
               contentPadding: EdgeInsets.zero,
               value: _attested,
-              title: Text(tr('geminiAttest')),
+              title: Text(tr('${widget.provider}Attest')),
               onChanged: (value) => setState(() => _attested = value ?? false),
             ),
           ],

@@ -375,6 +375,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     final version = _sessionVersion;
     final id = generationId();
     var started = false;
+    var backup = false;
     String? completed;
     _failedTurn = null;
     setState(() {
@@ -395,11 +396,13 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
       )) {
         if (!mounted || version != _sessionVersion || _turn != id) break;
         if (event.kind == 'started') started = true;
+        if (event.kind == 'provider') backup = true;
         if (event.kind == 'delta' && !_stopping) {
           setState(() => _delta += event.value);
         }
         if (event.kind == 'done' && event.value == 'completed' && !_stopping) {
           completed = _delta;
+          if (backup) setState(() => _notice = 'answeredByBackup');
         }
         if (event.kind == 'done' && event.value == 'cancelled') {
           setState(() => _notice = 'stopped');
