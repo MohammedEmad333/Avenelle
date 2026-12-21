@@ -28,6 +28,7 @@ from avenelle.inference import (
     Provider,
     RequestPolicy,
     RouteDenied,
+    Style,
     Target,
     Tone,
 )
@@ -190,7 +191,7 @@ async def stream_turn(
     turn: Turn,
     provider: Provider,
     prompt: tuple[PromptMessage, ...],
-    tone: Tone,
+    style: Style,
 ) -> AsyncIterator[str]:
     deadline = asyncio.get_running_loop().time() + chat_store.GENERATION_SECONDS
     stream = None
@@ -199,7 +200,7 @@ async def stream_turn(
     answer = ""
     try:
         yield event("started", {"id": str(turn.id), "model": provider.capability.model})
-        stream = provider.stream(prompt, tone)
+        stream = provider.stream(prompt, style)
         while await to_thread.run_sync(chat_store.active, engine, turn):
             if pending is None:
                 pending = asyncio.ensure_future(anext(stream))
@@ -319,7 +320,7 @@ def generate(
         memory_vault=request.app.state.memory_vault if data.allow_memory else None,
     )
     return StreamingResponse(
-        stream_turn(engine, turn, provider, prompt, data.tone),
+        stream_turn(engine, turn, provider, prompt, Style(data.tone, owner.address)),
         media_type="text/event-stream",
         headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store"},
     )

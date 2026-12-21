@@ -18,6 +18,20 @@ class Tone(StrEnum):
     CONCISE = "concise"
 
 
+class Address(StrEnum):
+    """How the user wants to be addressed in gendered languages such as Arabic."""
+
+    UNSPECIFIED = "unspecified"
+    MALE = "male"
+    FEMALE = "female"
+
+
+@dataclass(frozen=True)
+class Style:
+    tone: Tone = Tone.BALANCED
+    address: Address = Address.UNSPECIFIED
+
+
 @dataclass(frozen=True)
 class Capability:
     model: str
@@ -50,7 +64,7 @@ class Provider(Protocol):
     capability: Capability
 
     def stream(
-        self, messages: tuple[PromptMessage, ...], tone: Tone
+        self, messages: tuple[PromptMessage, ...], style: Style
     ) -> ProviderStream: ...
 
 
@@ -89,7 +103,7 @@ class MockProvider:
     capability = Capability("avenelle-mock", Target.MOCK, 12000, 1200, 0)
 
     async def stream(
-        self, messages: tuple[PromptMessage, ...], tone: Tone
+        self, messages: tuple[PromptMessage, ...], style: Style
     ) -> AsyncIterator[str]:
         message = messages[-1].text
         arabic = any("\u0600" <= character <= "\u06ff" for character in message)
@@ -105,7 +119,7 @@ class MockProvider:
                 Tone.WARM: "I’m here with you. Tell me what’s on your mind, and we can start with one small step.",
                 Tone.CONCISE: "What would you like to start with?",
             }
-        words = replies[tone].split()
+        words = replies[style.tone].split()
         for index, word in enumerate(words):
             await sleep(0.035)
             yield word if index == 0 else f" {word}"

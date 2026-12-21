@@ -17,6 +17,12 @@ Gemini's catalog does not prove a free project. Google API key ownership and the
 
 The parser normalizes bounded SSE frames to text deltas and treats truncation, vendor errors, redirects and malformed events as failures. The adapter only retries once when a connection was never established. It never changes providers and it will not retry after a response opens. Cancel or timeout closes the HTTP response. The existing Avenelle chat reservation applies per-account quota, character-based accounting and the database zero-cost constraint. The Android status page exposes the mock limit and omits unverified vendor quotas. A vendor token ledger would need verified usage semantics before live rollout.
 
+## Persona, dialect and address
+
+Cloud replies use one system prompt built from the request's tone and the account's address preference. Avenelle is female and refers to herself with feminine Arabic forms. Replies follow the language of the latest message. Arabic replies mirror the user's variety: a colloquial dialect such as Palestinian gets the same dialect, and Modern Standard Arabic gets Modern Standard Arabic. A short Palestinian example shows both rules.
+
+Each account stores `address` as `unspecified`, `male` or `female` (migration 0008). It is read with `GET /v1/auth/me` and changed with `PATCH /v1/auth/me`. Male and female select second-person forms; unspecified asks the model to avoid gendered second-person forms, which it does not always manage. The preference is included in the prompt, so it reaches the selected cloud provider with the chat text. The mock provider ignores it.
+
 ## NOVA-AI review
 
 Reviewed the private, same-owner NOVA-AI repository at [commit 88fa0aff](https://github.com/MohammedEmad333/NOVA-AI/tree/88fa0aff2179887d4af6c77c801acbd6e46fffa1). The inspected modules included `providers.py`, `discovery.py`, `free_models.py`, `google_billing.py`, `eligibility.py`, `gateway.py`, `security.py`, `turns.py`, `contracts.py`, and `main.py`. They cover explicit provider allowlists, Google OAuth project lookup and billing checks, model grants, authenticated internal gateway routing, AES-GCM owner binding, and bounded pre-output failover with quota, cooldown, usage, and sanitized errors.

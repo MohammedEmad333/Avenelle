@@ -76,6 +76,15 @@ abstract interface class VoiceDialogueApi {
   Future<void> closeVoice(String lease);
 }
 
+/// Account preferences stored on the server.
+abstract interface class AccountApi {
+  /// How Avenelle addresses the user in Arabic: unspecified, male or female.
+  Future<String> address();
+  Future<String> setAddress(String address);
+}
+
+const addressChoices = ['unspecified', 'male', 'female'];
+
 abstract interface class ProviderStatusApi {
   Future<List<ProviderStatus>> providers();
   Future<void> saveCredential(
@@ -169,7 +178,12 @@ abstract interface class MemoryCloud {
 }
 
 class HttpChatApi
-    implements ChatApi, ProviderStatusApi, VoiceDialogueApi, MemoryCloud {
+    implements
+        ChatApi,
+        AccountApi,
+        ProviderStatusApi,
+        VoiceDialogueApi,
+        MemoryCloud {
   HttpChatApi(this.endpoint);
 
   factory HttpChatApi.fromEnvironment() {
@@ -314,6 +328,26 @@ class HttpChatApi
     final result = await _json('GET', '/v1/auth/me') as Map<String, dynamic>;
     if (_token != token) throw const ApiFailure('session');
     return _memoryOwner = result['id'] as String;
+  }
+
+  @override
+  Future<String> address() async {
+    final result = await _json('GET', '/v1/auth/me') as Map<String, dynamic>;
+    final value = result['address'];
+    return addressChoices.contains(value) ? value as String : 'unspecified';
+  }
+
+  @override
+  Future<String> setAddress(String address) async {
+    if (!addressChoices.contains(address)) throw const ApiFailure('server');
+    final result = await _json(
+      'PATCH',
+      '/v1/auth/me',
+      body: {'address': address},
+    ) as Map<String, dynamic>;
+    final value = result['address'];
+    if (value != address) throw const ApiFailure('server');
+    return address;
   }
 
   @override

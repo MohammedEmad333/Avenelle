@@ -10,7 +10,7 @@ import pytest
 from cryptography.exceptions import InvalidTag
 from sqlalchemy import select
 
-from avenelle.inference import PromptMessage, Tone
+from avenelle.inference import Address, PromptMessage, Style, Tone
 from avenelle.main import app
 from avenelle.provider_adapters import (
     DiscoveredModel,
@@ -61,7 +61,7 @@ async def pieces(adapter, proof):
             MODEL,
             proof,
             MESSAGES,
-            Tone.BALANCED,
+            Style(Tone.BALANCED),
         )
     ]
 
@@ -209,7 +209,7 @@ def test_gemini_uses_verified_model_without_router_options():
                 model,
                 proof,
                 MESSAGES,
-                Tone.CONCISE,
+                Style(Tone.CONCISE),
             )
         ]
 
@@ -254,7 +254,7 @@ def test_stream_failure_after_delta_never_retries(extra, code):
     async def run():
         adapter = TextAdapter("openrouter", transport=httpx2.MockTransport(handler))
         stream = adapter.stream(
-            "synthetic", "owner", "revision", MODEL, evidence(), MESSAGES, Tone.BALANCED
+            "synthetic", "owner", "revision", MODEL, evidence(), MESSAGES, Style()
         )
         assert await anext(stream) == "first"
         with pytest.raises(ProviderFailure, match=f"^{code}$"):
@@ -290,7 +290,7 @@ def test_stream_closes_network_response_on_timeout_or_cancellation(mode):
             "openrouter", timeout_seconds=0.1, transport=httpx2.MockTransport(handler)
         )
         stream = adapter.stream(
-            "synthetic", "owner", "revision", MODEL, evidence(), MESSAGES, Tone.BALANCED
+            "synthetic", "owner", "revision", MODEL, evidence(), MESSAGES, Style()
         )
         assert await anext(stream) == "first"
         pending = asyncio.create_task(anext(stream))
@@ -384,3 +384,20 @@ def test_credential_writes_are_rate_limited(client, monkeypatch):
         client.put(path, json={"key": "synthetic-test-only"}, headers=auth).status_code
         == 429
     )
+
+
+def test_system_prompt_sets_persona_dialect_and_address():
+    from avenelle.provider_adapters import system_prompt
+
+    male = system_prompt(Style(Tone.WARM, Address.MALE))
+    female = system_prompt(Style(address=Address.FEMALE))
+    unknown = system_prompt(Style())
+    for prompt in (male, female, unknown):
+        assert "Avenelle is female" in prompt
+        assert "never in Modern Standard Arabic" in prompt
+        assert "أنا مبسوطة" in prompt
+    assert "The user is male" in male and "حابب" in male
+    assert "Be warm and encouraging." in male
+    assert "The user is female" in female and "حابة" in female
+    assert "gender is unknown" in unknown
+    assert "حابب" not in unknown and "حابة" not in unknown

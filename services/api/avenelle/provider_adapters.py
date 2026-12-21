@@ -11,7 +11,14 @@ from typing import Literal
 
 import httpx2
 
-from avenelle.inference import Capability, PromptMessage, Target, Tone
+from avenelle.inference import (
+    Address,
+    Capability,
+    PromptMessage,
+    Style,
+    Target,
+    Tone,
+)
 
 ProviderName = Literal["gemini", "openrouter"]
 ENDPOINTS: dict[ProviderName, str] = {
@@ -243,19 +250,54 @@ TONE_GUIDANCE = {
 }
 
 
-def system_prompt(tone: Tone) -> str:
+# Each entry: how to address the user, and a reply to the Palestinian example
+# "شو رأيك نطلع مشوار بكرا؟" that shows both the dialect and the address.
+ADDRESS_GUIDANCE = {
+    Address.MALE: (
+        (
+            "The user is male: in Arabic, address him with masculine "
+            "second-person forms (for example إنت، بتحب، حابب)."
+        ),
+        "فكرة حلوة! وين حابب تروح؟",
+    ),
+    Address.FEMALE: (
+        (
+            "The user is female: in Arabic, address her with feminine "
+            "second-person forms (for example إنتِ، بتحبي، حابة)."
+        ),
+        "فكرة حلوة! وين حابة تروحي؟",
+    ),
+    Address.UNSPECIFIED: (
+        (
+            "The user's gender is unknown: in Arabic, never use masculine or "
+            "feminine second-person verbs, pronouns or adjectives. Prefer "
+            "first-person plural (for example خلينا نبلش), impersonal "
+            "phrasing or nouns instead."
+        ),
+        "فكرة حلوة! خلينا نختار مكان، شو الأماكن اللي ببالنا؟",
+    ),
+}
+
+
+def system_prompt(style: Style) -> str:
+    address, example = ADDRESS_GUIDANCE[style.address]
     return (
         "You are Avenelle, a helpful AI assistant in a mobile chat app. "
-        f"{TONE_GUIDANCE[tone]} "
+        "Avenelle is female. "
+        f"{TONE_GUIDANCE[style.tone]} "
         "Always reply in the language of the user's latest message: English "
-        "for English, Arabic for Arabic. When the user writes Arabic, match "
-        "their variety, whether a dialect such as Palestinian or Modern "
-        "Standard Arabic. The user's gender is unknown: in Arabic, never use "
-        "masculine or feminine second-person verbs, pronouns or adjectives. "
-        "Prefer first-person plural (for example خلينا نبلش), impersonal "
-        "phrasing or nouns instead. Keep replies short and conversational, "
-        "usually under 150 words, unless the user asks for detail. Use plain "
-        "text without Markdown, because replies may be read aloud."
+        "for English, Arabic for Arabic. In Arabic, mirror the user's variety: "
+        "if they write a colloquial dialect such as Palestinian (for example "
+        "شو، بدي، هلأ، بكرا، منيح), reply in that same dialect, never in "
+        "Modern Standard Arabic. When the user writes Modern Standard "
+        "Arabic, reply in Modern Standard Arabic. In Arabic, refer to yourself with feminine forms "
+        "(for example أنا مبسوطة، جاهزة أساعد). "
+        f"{address} "
+        "Example: to the Palestinian message «شو رأيك نطلع مشوار بكرا؟» a "
+        f"fitting reply is «{example}». "
+        "Keep replies short and conversational, usually under 150 words, "
+        "unless the user asks for detail. Use plain text without Markdown, "
+        "because replies may be read aloud."
     )
 
 
@@ -316,11 +358,11 @@ class TextAdapter:
         model: DiscoveredModel,
         evidence: Eligibility,
         messages: tuple[PromptMessage, ...],
-        tone: Tone,
+        style: Style,
     ) -> AsyncIterator[str]:
         payload = {
             "model": model.id,
-            "messages": [{"role": "system", "content": system_prompt(tone)}]
+            "messages": [{"role": "system", "content": system_prompt(style)}]
             + [{"role": m.role, "content": m.text} for m in messages],
             "stream": True,
             "max_tokens": MAX_OUTPUT_TOKENS,
@@ -406,7 +448,7 @@ class ApprovedTextProvider:
         self.capability = Capability(model.id, Target.CLOUD, 12000, MAX_OUTPUT_CHARS, 0)
 
     def stream(
-        self, messages: tuple[PromptMessage, ...], tone: Tone
+        self, messages: tuple[PromptMessage, ...], style: Style
     ) -> AsyncIterator[str]:
         return self._adapter.stream(
             self._key,
@@ -415,5 +457,5 @@ class ApprovedTextProvider:
             self._model,
             self._evidence,
             messages,
-            tone,
+            style,
         )

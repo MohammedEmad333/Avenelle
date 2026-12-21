@@ -62,6 +62,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   bool _openingActions = false;
   int _sessionVersion = 0;
   String _tone = 'balanced';
+  String _address = 'unspecified';
   String? _notice;
   String? _error;
   String? _turn;
@@ -141,7 +142,38 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     setState(() => _error = code);
   }
 
+  Future<void> _loadAddress() async {
+    if (_api case final AccountApi account) {
+      final version = _sessionVersion;
+      try {
+        final address = await account.address();
+        if (mounted && _sessionVersion == version) {
+          setState(() => _address = address);
+        }
+      } on Object {
+        // Keep the default; Settings can set it again.
+      }
+    }
+  }
+
+  Future<void> _chooseAddress(String address, VoidCallback refresh) async {
+    if (_api case final AccountApi account) {
+      final previous = _address;
+      setState(() => _address = address);
+      refresh();
+      try {
+        await account.setAddress(address);
+      } on Object catch (failure) {
+        if (!mounted) return;
+        setState(() => _address = previous);
+        refresh();
+        _showError(failure);
+      }
+    }
+  }
+
   void _clearSession() {
+    _address = 'unspecified';
     _sessionVersion++;
     _actions?.close();
     _memory?.close();
@@ -193,6 +225,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
         });
       } else {
         setState(() => _signedIn = true);
+        unawaited(_loadAddress());
         await _reloadConversations();
       }
     } catch (failure) {
@@ -499,6 +532,30 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                           ),
                       ],
                     ),
+                    if (_api is AccountApi) ...[
+                      const SizedBox(height: 12),
+                      Text(tr('address')),
+                      Wrap(
+                        spacing: 10,
+                        children: [
+                          for (final address in addressChoices)
+                            ChoiceChip(
+                              label: Text(tr('address_$address')),
+                              selected: _address == address,
+                              onSelected: (_) => unawaited(
+                                _chooseAddress(
+                                  address,
+                                  () => updateSheet(() {}),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      Text(
+                        tr('addressHint'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: () {

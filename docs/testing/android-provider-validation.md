@@ -1,6 +1,6 @@
 # Android cloud provider validation
 
-**Status:** PRV-01 to PRV-05, PRV-07 and PRV-08 passed. PRV-06 fails on dialect and gender. Record device, Android version, build SHA, APK SHA-256, backend commit and results. Use synthetic accounts and messages. Never record or paste a provider key.
+**Status:** PRV-01 to PRV-05, PRV-07 and PRV-08 passed. PRV-06 failed on dialect and gender on 2026-12-20 and passed through the API after the persona and address change on 2026-12-21; the on-screen reply is still to be confirmed. Record device, Android version, build SHA, APK SHA-256, backend commit and results. Use synthetic accounts and messages. Never record or paste a provider key.
 
 Automated coverage: backend tests for attestation, consent, allowlist, account isolation, memory refusal, quota redaction and streaming through a fake Gemini transport; Flutter tests for the key dialog, opt-in switch, stale-choice reset and request bodies for mock, cloud and voice turns. Physical cases verify the real Google route and the user-visible flow.
 
@@ -50,3 +50,19 @@ Defects found:
 - A voice listen with no speech shows "An error occurred" as its heading. Open; this is wording only.
 - USB disconnects drop the `adb reverse` port forward, and the app then reports the connection as unavailable. This is expected for this development setup.
 
+## 2026-12-21 PRV-06 rerun with persona and address
+
+On the Xiaomi 2201116SC (Android 13), a debug APK built from `feat/persona-and-address` commit `b36b1eecdb8343413f90aab5a12648c4a4e4bf7d` (APK SHA-256 `fa87c00de11afeb4a856a9035bc19469d36e77e299295b74411ed8ece4bbb873`) ran against a local API on the same commit with migration 0008 applied.
+
+A new synthetic account held the owner's attested Gemini key. Settings showed **Address me as** set to Not set, loaded from `GET /v1/auth/me`. Choosing Male sent `PATCH /v1/auth/me` and the server then reported `male`. Gemini for typed chat was turned on.
+
+Google returned 503 "This model is currently experiencing high demand" for most requests during the run, so both messages typed on the phone ended with "Avenelle couldn't finish that response." The same account then sent the test message through the API on the same server:
+
+- «شو رأيك نطلع مشوار بكرا؟» → «فكرة بتجنن! أنا جاهزة ومتحمسة كتير. وين حابب نروح بكرا؟ اقترح مكان وأنا معك.»
+
+The reply is Palestinian dialect, addresses the user as male (حابب) and uses feminine self-reference (جاهزة، متحمسة). PRV-06 dialect and gender pass. The on-screen reply still needs a run while Gemini has capacity.
+
+Defects found:
+
+- **Retry does not resend.** After a failed reply, Retry reloads history only; the user must type the message again.
+- **Provider overload looks like a generic failure.** A Gemini 503 shows the same error as any other failure, with no hint to try again later.

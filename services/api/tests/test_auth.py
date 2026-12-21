@@ -167,3 +167,27 @@ def test_public_registration_stays_disabled(client: TestClient) -> None:
         assert response.json() == {"detail": "Registration disabled"}
     finally:
         app.state.settings = original
+
+
+def test_account_address_is_private_validated_and_persisted(
+    client: TestClient,
+) -> None:
+    signup(client, "address-a@example.com")
+    signup(client, "address-b@example.com")
+    alice = bearer(login(client, "address-a@example.com").json()["access_token"])
+    bob = bearer(login(client, "address-b@example.com").json()["access_token"])
+    assert client.get("/v1/auth/me", headers=alice).json()["address"] == "unspecified"
+
+    changed = client.patch("/v1/auth/me", headers=alice, json={"address": "male"})
+    assert changed.status_code == 200 and changed.json()["address"] == "male"
+    assert client.get("/v1/auth/me", headers=alice).json()["address"] == "male"
+    assert client.get("/v1/auth/me", headers=bob).json()["address"] == "unspecified"
+
+    for bad in ({"address": "other"}, {"address": "male", "email": "x@example.com"}):
+        assert client.patch("/v1/auth/me", headers=alice, json=bad).status_code == 422
+    assert client.patch("/v1/auth/me", json={"address": "female"}).status_code == 401
+    with app.state.engine.connect() as connection:
+        email = connection.scalar(
+            select(accounts.c.email).where(accounts.c.address == "male")
+        )
+    assert email == "address-a@example.com"

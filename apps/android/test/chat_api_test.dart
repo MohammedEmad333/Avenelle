@@ -8,6 +8,7 @@ void main() {
   late HttpServer server;
   late List<(String, String, Map<String, dynamic>?)> requests;
   var authorizationUrl = '';
+  var accountAddress = 'unspecified';
 
   setUp(() async {
     requests = [];
@@ -23,6 +24,18 @@ void main() {
         response.headers.contentType = ContentType.json;
         response.write(
           jsonEncode({'access_token': 'synthetic', 'account_id': 'owner'}),
+        );
+      } else if (request.uri.path == '/v1/auth/me') {
+        if (request.method == 'PATCH') {
+          accountAddress = body!['address'] as String;
+        }
+        response.headers.contentType = ContentType.json;
+        response.write(
+          jsonEncode({
+            'id': 'owner',
+            'email': 'a@example.com',
+            'address': accountAddress,
+          }),
         );
       } else if (request.uri.path.endsWith('/generations')) {
         response.headers.contentType = ContentType('text', 'event-stream');
@@ -115,5 +128,17 @@ void main() {
       authorizationUrl = unsafe;
       await expectLater(api.startBillingCheck(), throwsA(isA<ApiFailure>()));
     }
+  });
+
+  test('the address preference is read and saved on the account', () async {
+    final api = HttpChatApi(Uri.parse('http://127.0.0.1:${server.port}'));
+    await api.authenticate('a@example.com', 'x' * 16, register: false);
+    expect(await api.address(), 'unspecified');
+    expect(await api.setAddress('male'), 'male');
+    expect(requests.last.$1, 'PATCH');
+    expect(requests.last.$3, {'address': 'male'});
+    expect(await api.address(), 'male');
+    await expectLater(api.setAddress('other'), throwsA(isA<ApiFailure>()));
+    expect(requests.where((r) => r.$1 == 'PATCH'), hasLength(1));
   });
 }

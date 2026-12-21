@@ -21,6 +21,11 @@ accounts = Table(
     Column("email", String(254), unique=True, nullable=False),
     Column("password_hash", String(255), nullable=False),
     Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("address", String(16), nullable=False, server_default="unspecified"),
+    CheckConstraint(
+        "address IN ('unspecified', 'male', 'female')",
+        name="ck_accounts_address",
+    ),
 )
 sessions = Table(
     "access_sessions",
