@@ -11,10 +11,11 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, SecretStr, field_validator
-from sqlalchemy import delete, func, select, tuple_
+from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Engine
 
+from avenelle.inference import Address
 from avenelle.schema import accounts, rate_limits, sessions
 
 router = APIRouter(prefix="/v1/auth", tags=["authentication"])
@@ -50,6 +51,12 @@ class AccessToken(BaseModel):
 class Account(BaseModel):
     id: UUID
     email: EmailStr
+    address: Address = Address.UNSPECIFIED
+
+
+class AccountUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    address: Address
 
 
 def throttle(
@@ -120,7 +127,7 @@ def invalid_session() -> HTTPException:
 
 def owner_for_session(engine: Engine, digest: bytes) -> Account:
     statement = (
-        select(accounts.c.id, accounts.c.email)
+        select(accounts.c.id, accounts.c.email, accounts.c.address)
         .join(sessions, accounts.c.id == sessions.c.account_id)
         .where(sessions.c.token_digest == digest, sessions.c.expires_at > func.now())
     )
@@ -229,6 +236,24 @@ def login(data: Credentials, request: Request) -> AccessToken:
 @router.get("/me", responses=session_responses)
 def me(request: Request, digest: Annotated[bytes, Depends(session_digest)]) -> Account:
     return owner_for_session(request.app.state.engine, digest)
+
+
+@router.patch("/me", responses=session_responses)
+def update_me(
+    data: AccountUpdate,
+    request: Request,
+    digest: Annotated[bytes, Depends(session_digest)],
+) -> Account:
+    """Change how Avenelle addresses the signed-in user."""
+    engine = request.app.state.engine
+    owner = owner_for_session(engine, digest)
+    with engine.begin() as connection:
+        connection.execute(
+            update(accounts)
+            .where(accounts.c.id == owner.id)
+            .values(address=data.address.value)
+        )
+    return owner.model_copy(update={"address": data.address})
 
 
 @router.post("/logout", status_code=204, responses=session_responses)

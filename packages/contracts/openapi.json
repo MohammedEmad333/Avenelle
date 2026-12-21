@@ -3,7 +3,7 @@
   "info": {
     "title": "Avenelle API",
     "description": "Independent backend for the Avenelle Android companion.",
-    "version": "0.8.0"
+    "version": "0.9.0"
   },
   "paths": {
     "/v1/auth/register": {
@@ -226,6 +226,88 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "authentication"
+        ],
+        "summary": "Update Me",
+        "description": "Change how Avenelle addresses the signed-in user.",
+        "operationId": "update_me_v1_auth_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid or expired session",
+            "headers": {
+              "WWW-Authenticate": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -2073,6 +2155,10 @@
             "type": "string",
             "format": "email",
             "title": "Email"
+          },
+          "address": {
+            "$ref": "#/components/schemas/Address",
+            "default": "unspecified"
           }
         },
         "type": "object",
@@ -2081,6 +2167,29 @@
           "email"
         ],
         "title": "Account"
+      },
+      "AccountUpdate": {
+        "properties": {
+          "address": {
+            "$ref": "#/components/schemas/Address"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "address"
+        ],
+        "title": "AccountUpdate"
+      },
+      "Address": {
+        "type": "string",
+        "enum": [
+          "unspecified",
+          "male",
+          "female"
+        ],
+        "title": "Address",
+        "description": "How the user wants to be addressed in gendered languages such as Arabic."
       },
       "BillingCheckStart": {
         "properties": {

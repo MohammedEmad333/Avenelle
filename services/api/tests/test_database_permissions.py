@@ -19,6 +19,7 @@ def test_api_operates_with_documented_runtime_role(
         connection.exec_driver_sql(f"CREATE ROLE {role} NOLOGIN")
         connection.exec_driver_sql(f"GRANT USAGE ON SCHEMA public TO {role}")
         connection.exec_driver_sql(f"GRANT SELECT, INSERT ON accounts TO {role}")
+        connection.exec_driver_sql(f"GRANT UPDATE (address) ON accounts TO {role}")
         connection.exec_driver_sql(
             f"GRANT SELECT, INSERT, DELETE ON access_sessions TO {role}"
         )
@@ -63,6 +64,12 @@ def test_api_operates_with_documented_runtime_role(
                     connection.scalar(select(func.count()).select_from(sessions)) == 1
                 )
             assert client.get("/v1/auth/me", headers=headers).status_code == 200
+            assert (
+                client.patch(
+                    "/v1/auth/me", headers=headers, json={"address": "female"}
+                ).status_code
+                == 200
+            )
             chat = client.post(
                 "/v1/chat/conversations",
                 json={"title": "Runtime chat"},

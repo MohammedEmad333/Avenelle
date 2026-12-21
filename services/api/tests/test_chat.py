@@ -9,12 +9,15 @@ from fastapi.testclient import TestClient
 
 from avenelle import chat_store
 from avenelle.inference import (
+    Address,
     Capability,
     MockProvider,
     Registry,
     RequestPolicy,
     RouteDenied,
+    Style,
     Target,
+    Tone,
 )
 from avenelle.main import app
 
@@ -27,9 +30,11 @@ class StubProvider:
         self.started = Event()
         self.closed = Event()
         self.prompt = ()
+        self.style = None
 
-    async def stream(self, messages, tone):
+    async def stream(self, messages, style):
         self.prompt = messages
+        self.style = style
         self.started.set()
         try:
             if self.mode == "error":
@@ -95,6 +100,7 @@ def test_stream_history_context_and_account_usage(client):
         ("assistant", "<untrusted plain text>\nمرحبا"),
         ("user", "Continue"),
     ]
+    assert adapter.style == Style(Tone.BALANCED, Address.UNSPECIFIED)
     latest = client.get(f"{conversation}/messages?limit=2", headers=owner).json()
     earlier = client.get(
         f"{conversation}/messages?before={latest[0]['id']}", headers=owner
@@ -120,6 +126,24 @@ def test_stream_history_context_and_account_usage(client):
         "output_chars": 2 * len("<untrusted plain text>\nمرحبا"),
         "cost_micros": 0,
     }
+
+
+def test_generation_uses_request_tone_and_account_address(client):
+    adapter = StubProvider("normal")
+    app.state.models = Registry([adapter])
+    owner = account(client, "style")
+    conversation = create(client, owner)
+    assert (
+        client.patch("/v1/auth/me", headers=owner, json={"address": "male"}).status_code
+        == 200
+    )
+    turn = client.post(
+        f"{conversation}/generations",
+        headers=owner,
+        json={"id": str(uuid4()), "message": "Hello", "tone": "warm"},
+    )
+    assert events(turn.text)[-1] == ("done", {"status": "completed"})
+    assert adapter.style == Style(Tone.WARM, Address.MALE)
 
 
 def test_chat_ignores_forged_owner_and_isolates_resources(client):
