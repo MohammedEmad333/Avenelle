@@ -10,6 +10,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.os.Handler
 import android.os.Looper
 import android.speech.RecognitionListener
@@ -188,6 +189,8 @@ internal class VoiceBridge(private val activity: Activity, messenger: BinaryMess
             if (recognitionId == id) send(id, "transcribing")
         }
         override fun onError(error: Int) {
+            // Only the numeric code is logged, never audio or text.
+            Log.i("AvenelleVoice", "recognition error $error")
             if (recognitionId == id) endRecognition("error", recognitionError(error))
         }
         override fun onResults(results: Bundle?) {

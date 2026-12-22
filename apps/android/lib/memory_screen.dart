@@ -410,7 +410,9 @@ class _MemoryScreenState extends State<MemoryScreen> {
                   decoration: InputDecoration(labelText: tr('memorySearch')),
                   onChanged: (value) => setState(() => _query = value),
                 ),
+                const SizedBox(height: 16),
                 DropdownButtonFormField<String>(
+                  key: const Key('memoryCategoryFilter'),
                   initialValue: '',
                   decoration: InputDecoration(labelText: tr('memoryCategory')),
                   items: [
@@ -426,6 +428,7 @@ class _MemoryScreenState extends State<MemoryScreen> {
                   ],
                   onChanged: (value) => setState(() => _category = value ?? ''),
                 ),
+                const SizedBox(height: 12),
                 if (matches.isEmpty && !_busy) Text(tr('memoryEmpty')),
                 for (final item in matches) _record(item),
               ],

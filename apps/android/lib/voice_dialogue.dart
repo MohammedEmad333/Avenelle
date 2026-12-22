@@ -245,6 +245,9 @@ class VoiceDialogue extends ChangeNotifier {
         _set(DialoguePhase.error, failure: 'voiceDenied');
       case VoicePhase.offline:
         _set(DialoguePhase.offline, failure: voice.failure);
+      // Silence is not a fault: pause so the user can resume or type.
+      case VoicePhase.error when voice.failure == 'voiceNoMatch':
+        _set(DialoguePhase.paused, failure: 'voiceNoMatch');
       case VoicePhase.error:
         _set(DialoguePhase.error, failure: voice.failure);
       default:

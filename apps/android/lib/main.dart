@@ -24,9 +24,20 @@ const _background = Color(0xFF111019);
 void main() => runApp(const AvenelleApp());
 
 class AvenelleApp extends StatefulWidget {
-  const AvenelleApp({super.key, this.api, this.voiceServices});
+  const AvenelleApp({
+    super.key,
+    this.api,
+    this.voiceServices,
+    this.openRegistration = const bool.fromEnvironment(
+      'AVENELLE_OPEN_REGISTRATION',
+      defaultValue: true,
+    ),
+  });
   final ChatApi? api;
   final VoiceServices? voiceServices;
+
+  /// Off for builds that talk to a server with sign-up disabled.
+  final bool openRegistration;
 
   @override
   State<AvenelleApp> createState() => _AvenelleAppState();
@@ -737,16 +748,18 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                     onPressed: _loading ? null : _authenticate,
                     child: Text(tr(_register ? 'register' : 'signIn')),
                   ),
-                  TextButton(
-                    onPressed: _loading
-                        ? null
-                        : () => setState(() {
-                            _register = !_register;
-                            _notice = _error = null;
-                            _password.clear();
-                          }),
-                    child: Text(tr(_register ? 'signIn' : 'register')),
-                  ),
+                  if (widget.openRegistration)
+                    TextButton(
+                      key: const Key('toggleRegister'),
+                      onPressed: _loading
+                          ? null
+                          : () => setState(() {
+                              _register = !_register;
+                              _notice = _error = null;
+                              _password.clear();
+                            }),
+                      child: Text(tr(_register ? 'signIn' : 'register')),
+                    ),
                   if (_loading) const LinearProgressIndicator(),
                 ],
               ),
