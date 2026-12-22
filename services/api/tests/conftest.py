@@ -39,7 +39,7 @@ def client(database_env: None) -> Iterator[TestClient]:
         with engine.begin() as connection:
             connection.execute(
                 text(
-                    "TRUNCATE accounts, access_sessions, auth_rate_limits, conversations, messages, generations, provider_credentials, google_billing_checks, voice_sessions, memories, memory_operations, memory_settings"
+                    "TRUNCATE accounts, device_sessions, access_sessions, auth_rate_limits, conversations, messages, generations, provider_credentials, google_billing_checks, voice_sessions, memories, memory_operations, memory_settings"
                 )
             )
     finally:

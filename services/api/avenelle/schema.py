@@ -27,6 +27,25 @@ accounts = Table(
         name="ck_accounts_address",
     ),
 )
+# "Remember this device": a long-lived refresh token, rotated on every use.
+device_sessions = Table(
+    "device_sessions",
+    metadata,
+    Column("id", Uuid, primary_key=True),
+    Column(
+        "account_id",
+        Uuid,
+        ForeignKey("accounts.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    ),
+    Column("token_digest", LargeBinary(32), unique=True, nullable=False),
+    # The digest this one replaced; presenting it again revokes the device.
+    Column("previous_digest", LargeBinary(32), unique=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Column("expires_at", DateTime(timezone=True), nullable=False, index=True),
+    Column("absolute_expires_at", DateTime(timezone=True), nullable=False),
+)
 sessions = Table(
     "access_sessions",
     metadata,
@@ -39,6 +58,12 @@ sessions = Table(
         index=True,
     ),
     Column("expires_at", DateTime(timezone=True), nullable=False, index=True),
+    Column(
+        "device_session_id",
+        Uuid,
+        ForeignKey("device_sessions.id", ondelete="CASCADE"),
+        index=True,
+    ),
 )
 rate_limits = Table(
     "auth_rate_limits",

@@ -62,6 +62,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     _ => false,
   };
   bool _signedIn = false;
+  bool _restoring = false;
   bool _register = false;
   bool _loading = false;
   bool _moreMessages = false;
@@ -91,6 +92,29 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     );
     _voice.addListener(_refreshVoice);
     WidgetsBinding.instance.addObserver(this);
+    if (_api is RememberedSession) {
+      _restoring = true;
+      unawaited(_restoreSession());
+    }
+  }
+
+  /// Signs a remembered device back in without asking for the password.
+  Future<void> _restoreSession() async {
+    final version = _sessionVersion;
+    try {
+      final restored = await (_api as RememberedSession).restore();
+      if (!mounted || !restored || version != _sessionVersion) return;
+      setState(() {
+        _restoring = false;
+        _signedIn = true;
+      });
+      unawaited(_loadAddress());
+      await _reloadConversations();
+    } catch (failure) {
+      if (mounted) _showError(failure);
+    } finally {
+      if (mounted && _restoring) setState(() => _restoring = false);
+    }
   }
 
   void _refreshVoice() {
@@ -1452,7 +1476,11 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     darkTheme: AvenelleTheme.dark,
     themeMode: ThemeMode.system,
     home: Builder(
-      builder: (context) => _signedIn ? _chat(context) : _auth(context),
+      builder: (context) => _restoring
+          ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+          : _signedIn
+          ? _chat(context)
+          : _auth(context),
     ),
   );
 }

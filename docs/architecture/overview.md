@@ -205,7 +205,7 @@ Lip synchronization should use available audio timing or speech activity informa
 - Android Keystore-backed protection for local encryption keys.
 - Authenticated encryption for server-side provider credentials and sensitive data.
 - Strict tenant isolation on every user-owned resource.
-- Short-lived, revocable sessions.
+- Short-lived, revocable sessions; remembered devices renew them with rotating refresh tokens ([ADR 0013](../adr/0013-remembered-devices.md)).
 - Server-side action authorization.
 - Explicit confirmation for sensitive operations.
 - Rate limits, request-size limits, and bounded execution.

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 class ApiFailure implements Exception {
   const ApiFailure(this.code);
@@ -65,6 +66,37 @@ class VoiceLease {
   const VoiceLease(this.id, this.expiresIn);
   final String id;
   final Duration expiresIn;
+}
+
+/// Where a remembered device keeps its sign-in between app starts.
+abstract interface class DeviceSessionStore {
+  Future<String?> read();
+  Future<void> write(String data);
+  Future<void> clear();
+}
+
+/// Encrypted with an Android Keystore key and excluded from backups.
+class AndroidDeviceSessionStore implements DeviceSessionStore {
+  static const _channel = MethodChannel('avenelle/device-session');
+  // The native store is keyed by a UUID; this device has a single slot.
+  static const _slot = {'owner': '00000000-0000-4000-8000-000000000000'};
+
+  @override
+  Future<String?> read() => _channel.invokeMethod<String>('read', _slot);
+
+  @override
+  Future<void> write(String data) =>
+      _channel.invokeMethod<void>('write', {..._slot, 'data': data});
+
+  @override
+  Future<void> clear() => _channel.invokeMethod<void>('clear', _slot);
+}
+
+/// An API that can sign a remembered device back in without the password.
+abstract interface class RememberedSession {
+  /// Whether a remembered sign-in was restored. Throws [ApiFailure] with
+  /// `offline` when the server cannot be reached; the device stays remembered.
+  Future<bool> restore();
 }
 
 abstract interface class VoiceDialogueApi {
@@ -192,17 +224,27 @@ class HttpChatApi
         AccountApi,
         ProviderStatusApi,
         VoiceDialogueApi,
-        MemoryCloud {
-  HttpChatApi(this.endpoint);
+        MemoryCloud,
+        RememberedSession {
+  HttpChatApi(this.endpoint, {this._store});
 
   factory HttpChatApi.fromEnvironment() {
     const value = String.fromEnvironment('AVENELLE_API_URL');
     final fallback = kDebugMode ? 'http://10.0.2.2:8000' : '';
-    return HttpChatApi(Uri.tryParse(value.isEmpty ? fallback : value));
+    return HttpChatApi(
+      Uri.tryParse(value.isEmpty ? fallback : value),
+      store: AndroidDeviceSessionStore(),
+    );
   }
 
   final Uri? endpoint;
+  final DeviceSessionStore? _store;
   String? _token;
+  String? _refresh;
+  Future<bool>? _renewing;
+
+  /// Changes on every sign-in and sign-out, never on a token refresh.
+  int _epoch = 0;
   String? _memoryOwner;
   bool _memoryConsent = false;
   String? _cloudModel;
@@ -242,6 +284,7 @@ class HttpChatApi
     Map<String, Object?>? body,
     bool authenticated = true,
     bool stream = false,
+    bool renewed = false,
   }) async {
     final token = authenticated ? _token : null;
     if (authenticated && token == null) throw const ApiFailure('session');
@@ -259,6 +302,24 @@ class HttpChatApi
       request.add(utf8.encode(jsonEncode(body)));
     }
     final response = await request.close().timeout(_networkTimeout);
+    // An expired access token: a remembered device renews it once and retries.
+    if (response.statusCode == 401 &&
+        authenticated &&
+        !renewed &&
+        _refresh != null) {
+      await response.drain<void>();
+      if (await _renew(token)) {
+        return _request(
+          client,
+          method,
+          uri,
+          body: body,
+          stream: stream,
+          renewed: true,
+        );
+      }
+      throw const ApiFailure('session');
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiFailure(switch (response.statusCode) {
         401 => authenticated ? 'session' : 'credentials',
@@ -312,8 +373,8 @@ class HttpChatApi
     String action,
     String target,
   ) async {
-    final token = _token;
-    if (token == null || await memoryAccount() != owner || _token != token) {
+    final epoch = _epoch;
+    if (_token == null || await memoryAccount() != owner || _epoch != epoch) {
       throw const ApiFailure('session');
     }
     final data = await _json(
@@ -322,7 +383,7 @@ class HttpChatApi
       body: {'action': action, 'target': target},
     ) as Map<String, dynamic>;
     final proposal = data['proposal'] as Map<String, dynamic>;
-    if (_token != token ||
+    if (_epoch != epoch ||
         data['account'] != owner ||
         proposal['action'] != action ||
         proposal['target'] != target) {
@@ -333,10 +394,10 @@ class HttpChatApi
   @override
   Future<String> memoryAccount() async {
     if (_memoryOwner case final cached?) return cached;
-    final token = _token;
-    if (token == null) throw const ApiFailure('session');
+    final epoch = _epoch;
+    if (_token == null) throw const ApiFailure('session');
     final result = await _json('GET', '/v1/auth/me') as Map<String, dynamic>;
-    if (_token != token) throw const ApiFailure('session');
+    if (_epoch != epoch) throw const ApiFailure('session');
     return _memoryOwner = result['id'] as String;
   }
 
@@ -382,14 +443,19 @@ class HttpChatApi
   String? get cloudModel => _cloudModel;
 
   @override
-  set cloudModel(String? model) => _cloudModel = _token == null ? null : model;
+  set cloudModel(String? model) {
+    _cloudModel = _token == null ? null : model;
+    unawaited(_remember());
+  }
 
   @override
   String? get backupModel => _backupModel;
 
   @override
-  set backupModel(String? model) =>
-      _backupModel = _token == null ? null : model;
+  set backupModel(String? model) {
+    _backupModel = _token == null ? null : model;
+    unawaited(_remember());
+  }
 
   @override
   Future<void> saveCredential(
@@ -445,16 +511,117 @@ class HttpChatApi
     final result = await _json(
       'POST',
       '/v1/auth/${register ? 'register' : 'login'}',
-      body: {'email': email, 'password': password},
+      body: {
+        'email': email,
+        'password': password,
+        if (!register && _store != null) 'remember_device': true,
+      },
       authenticated: false,
     );
     if (!register) {
       final session = result as Map<String, dynamic>;
+      _epoch++;
       _memoryOwner = session['account_id'] as String?;
       _memoryConsent = false;
       _cloudModel = null;
       _backupModel = null;
       _token = session['access_token'] as String;
+      _refresh = session['refresh_token'] as String?;
+      await _remember();
+    }
+  }
+
+  @override
+  Future<bool> restore() async {
+    final store = _store;
+    if (store == null || _token != null) return false;
+    final Map<String, dynamic> saved;
+    try {
+      final data = await store.read();
+      if (data == null) return false;
+      saved = jsonDecode(data) as Map<String, dynamic>;
+    } on Object {
+      await _forget();
+      return false;
+    }
+    if (saved['refresh_token'] case final String refresh) {
+      final epoch = ++_epoch;
+      _refresh = refresh;
+      try {
+        if (!await _renew(null)) return false;
+      } on ApiFailure {
+        // Offline: stay remembered and try again on the next start.
+        if (_epoch == epoch) _refresh = null;
+        rethrow;
+      }
+      if (_epoch != epoch) return false;
+      _cloudModel = saved['cloud_model'] as String?;
+      _backupModel = saved['backup_model'] as String?;
+      await _remember();
+      return true;
+    }
+    await _forget();
+    return false;
+  }
+
+  /// Trades the device token for a new access token. One renewal runs at a
+  /// time: the server revokes a device whose old token is presented again.
+  Future<bool> _renew(String? stale) {
+    if (_token != null && _token != stale) return Future.value(true);
+    return _renewing ??= _renewOnce().whenComplete(() => _renewing = null);
+  }
+
+  Future<bool> _renewOnce() async {
+    final refresh = _refresh;
+    final epoch = _epoch;
+    if (refresh == null) return false;
+    final Map<String, dynamic> session;
+    try {
+      session = await _json(
+        'POST',
+        '/v1/auth/refresh',
+        body: {'refresh_token': refresh},
+        authenticated: false,
+      ) as Map<String, dynamic>;
+    } on ApiFailure catch (failure) {
+      if (failure.code != 'credentials') rethrow;
+      // Expired, signed out elsewhere or revoked: sign in with the password.
+      if (_epoch == epoch) {
+        _token = _refresh = null;
+        await _forget();
+      }
+      return false;
+    }
+    if (_epoch != epoch) return false;
+    _token = session['access_token'] as String;
+    _refresh = session['refresh_token'] as String?;
+    _memoryOwner ??= session['account_id'] as String?;
+    await _remember();
+    return true;
+  }
+
+  Future<void> _remember() async {
+    final store = _store;
+    final refresh = _refresh;
+    if (store == null || refresh == null || _token == null) return;
+    try {
+      await store.write(
+        jsonEncode({
+          'refresh_token': refresh,
+          'cloud_model': _cloudModel,
+          'backup_model': _backupModel,
+        }),
+      );
+    } on Object {
+      // Not remembered this time; the next sign-in will ask for the password.
+    }
+  }
+
+  Future<void> _forget() async {
+    try {
+      await _store?.clear();
+    } on Object {
+      // Nothing usable is left: the server rotates or revokes the token.
     }
   }
 
@@ -463,7 +630,9 @@ class HttpChatApi
     try {
       await _json('POST', '/v1/auth/logout');
     } finally {
-      _token = null;
+      _epoch++;
+      _token = _refresh = null;
+      await _forget();
       _memoryOwner = null;
       _memoryConsent = false;
       _cloudModel = null;
