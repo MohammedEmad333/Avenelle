@@ -78,8 +78,21 @@ Production verifies the database certificate. `make-secrets.sh` creates a privat
 7. **Build the app** for the public address:
 
    ```bash
-   flutter build apk --release --dart-define=AVENELLE_API_URL=https://avenelle.edubridge.win
+   flutter build apk --release --dart-define=AVENELLE_API_URL=https://avenelle.edubridge.win \
+     --dart-define=AVENELLE_OPEN_REGISTRATION=false
    ```
+
+   `AVENELLE_OPEN_REGISTRATION=false` hides **Create account**, which the server refuses in production. Production also serves no `/docs`, `/redoc` or `/openapi.json`; the contract is `packages/contracts/openapi.json`.
+
+8. **Schedule backups.** `backup.sh` writes a `pg_dump` to `~/avenelle-backups` (mode `700`) and keeps the newest 7. Run it once, then add it to cron at 03:30 server time:
+
+   ```bash
+   ~/Avenelle/deploy/oracle/backup.sh
+   ( crontab -l 2>/dev/null | grep -v 'Avenelle/deploy/oracle/backup.sh'
+     echo '30 3 * * * $HOME/Avenelle/deploy/oracle/backup.sh >> $HOME/avenelle-backups/backup.log 2>&1' ) | crontab -
+   ```
+
+   The dumps stay on the same server, so copy them off it now and then. A dump needs `secrets/keys` to read the encrypted provider keys and memories.
 
 ## Updates
 
@@ -88,11 +101,19 @@ cd ~/Avenelle && git pull --ff-only
 cd deploy/oracle && docker compose up -d --build
 ```
 
-`migrate` runs again before the API restarts. Back up the database before releases with migrations:
+`migrate` runs again before the API restarts. Run `./backup.sh` first for releases with migrations.
+
+## Restore
 
 ```bash
-docker compose exec -T db pg_dump -U avenelle_admin -d avenelle -Fc > ~/avenelle-$(date -u +%Y%m%dT%H%M%SZ).dump
+cd ~/Avenelle/deploy/oracle
+docker compose stop api
+docker compose exec -T db sh -c 'dropdb -U avenelle_admin avenelle && createdb -U avenelle_admin -O avenelle_owner avenelle && psql -U avenelle_admin -d avenelle -c "REVOKE CREATE ON SCHEMA public FROM PUBLIC"'
+docker compose exec -T db pg_restore -U avenelle_admin -d avenelle --no-owner --role=avenelle_owner < ~/avenelle-backups/avenelle-YYYYMMDDTHHMMSSZ.dump
+docker compose up -d
 ```
+
+`migrate` re-applies the runtime grants when the stack starts.
 
 ## Optional: Google billing check
 

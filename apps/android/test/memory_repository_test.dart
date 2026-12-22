@@ -224,6 +224,11 @@ void main() {
     expect(Directionality.of(tester.element(toggle)), TextDirection.rtl);
     await tester.tap(toggle);
     await tester.pumpAndSettle();
+    final search = tester.getRect(find.byType(TextField).first);
+    final filter = tester.getRect(
+      find.byKey(const Key('memoryCategoryFilter')),
+    );
+    expect(filter.top - search.bottom, greaterThanOrEqualTo(12));
     await tester.tap(find.text('إضافة ذكرى'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'معلومة خاصة');

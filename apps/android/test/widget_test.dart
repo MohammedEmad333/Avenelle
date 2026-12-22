@@ -155,6 +155,20 @@ void main() {
     expect(find.text('Previously saved reply'), findsOneWidget);
   });
 
+  testWidgets('hides account creation when the server disables sign-up', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      AvenelleApp(
+        api: TestChatApi(),
+        voiceServices: FakeVoice().ports,
+        openRegistration: false,
+      ),
+    );
+    expect(find.byKey(const Key('authenticate')), findsOneWidget);
+    expect(find.text('Create account'), findsNothing);
+  });
+
   testWidgets(
     'starts a conversation, renders streamed text and stops generation',
     (tester) async {

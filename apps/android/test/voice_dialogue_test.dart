@@ -145,6 +145,18 @@ void main() {
     },
   );
 
+  test('silence pauses with a no-speech notice instead of an error', () async {
+    await dialogue.start();
+    device.emit(VoiceEventType.error, 'voiceNoMatch');
+    await settle();
+    expect(dialogue.phase, DialoguePhase.paused);
+    expect(dialogue.error, 'voiceNoMatch');
+    expect(dialogue.canResume, isTrue);
+    await dialogue.resume();
+    expect(dialogue.phase, DialoguePhase.listening);
+    expect(device.starts, 2);
+  });
+
   test('permission denial or revocation requires explicit recovery', () async {
     device.permission = false;
     await dialogue.start();

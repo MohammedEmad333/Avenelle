@@ -39,10 +39,24 @@ logger = logging.getLogger(__name__)
 logging.getLogger("uvicorn.access").addFilter(RedactCallbackQuery())
 
 
+API_DOC_PATHS = frozenset({"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"})
+
+
+def hide_api_docs(app: FastAPI) -> None:
+    """Production serves no interactive docs or schema; the contract is in the repo."""
+    app.router.routes[:] = [
+        route
+        for route in app.router.routes
+        if getattr(route, "path", None) not in API_DOC_PATHS
+    ]
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings = Settings.from_env()
     app.state.settings = settings
+    if environ.get("AVENELLE_ENV") == "production":
+        hide_api_docs(app)
     app.state.dummy_password_hash = password_hasher.hash(token_urlsafe(32))
     app.state.credential_vault = CredentialVault.from_file(
         environ.get("AVENELLE_PROVIDER_KEY_FILE")
