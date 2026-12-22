@@ -23,6 +23,7 @@ RUNTIME_GRANTS = (
     "GRANT SELECT, INSERT ON accounts TO {role}",
     "GRANT UPDATE (address) ON accounts TO {role}",
     "GRANT SELECT, INSERT, DELETE ON access_sessions TO {role}",
+    "GRANT SELECT, INSERT, UPDATE, DELETE ON device_sessions TO {role}",
     "GRANT SELECT, INSERT, UPDATE, DELETE ON auth_rate_limits TO {role}",
     "GRANT SELECT ON alembic_version TO {role}",
     "GRANT SELECT, INSERT, UPDATE ON conversations, generations TO {role}",

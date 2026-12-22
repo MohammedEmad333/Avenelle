@@ -18,6 +18,7 @@ Accepted decisions are historical records. Do not silently rewrite an accepted d
 | [0010](0010-owner-attested-gemini-free-tier.md) | Owner-attested Gemini free-tier text route | Proposed |
 | [0011](0011-google-oauth-billing-verification.md) | Google OAuth billing verification for Gemini keys | Proposed |
 | [0012](0012-groq-backup-provider.md) | Opt-in Groq backup when Gemini is busy | Proposed |
+| [0013](0013-remembered-devices.md) | Remembered devices with rotating refresh tokens | Proposed |
 
 ## Status definitions
 

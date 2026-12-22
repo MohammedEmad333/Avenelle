@@ -82,7 +82,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Avenelle API",
-    version="0.10.0",
+    version="0.11.0",
     description="Independent backend for the Avenelle Android companion.",
     lifespan=lifespan,
 )
@@ -148,7 +148,7 @@ def ready(request: Request, response: Response) -> dict[str, str]:
             revision = connection.scalar(
                 text("SELECT version_num FROM alembic_version")
             )
-            if revision == "0009_groq_credentials":
+            if revision == "0010_device_sessions":
                 for table in (
                     accounts,
                     sessions,

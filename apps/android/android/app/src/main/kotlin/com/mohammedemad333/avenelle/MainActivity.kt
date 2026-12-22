@@ -8,6 +8,7 @@ class MainActivity : FlutterActivity() {
     private var actions: ActionBridge? = null
     private var actionStorage: MemoryBridge? = null
     private var memory: MemoryBridge? = null
+    private var deviceSession: MemoryBridge? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -15,6 +16,8 @@ class MainActivity : FlutterActivity() {
         memory = MemoryBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         actions = ActionBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         actionStorage = MemoryBridge(this, flutterEngine.dartExecutor.binaryMessenger, "action-store")
+        // The remembered sign-in, encrypted with an Android Keystore key.
+        deviceSession = MemoryBridge(this, flutterEngine.dartExecutor.binaryMessenger, "device-session")
     }
 
     override fun onResume() {
@@ -44,6 +47,8 @@ class MainActivity : FlutterActivity() {
         actionStorage = null
         memory?.close()
         memory = null
+        deviceSession?.close()
+        deviceSession = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 }

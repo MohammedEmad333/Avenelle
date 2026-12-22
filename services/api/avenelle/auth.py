@@ -16,13 +16,17 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.engine import Engine
 
 from avenelle.inference import Address
-from avenelle.schema import accounts, rate_limits, sessions
+from avenelle.schema import accounts, device_sessions, rate_limits, sessions
 
 router = APIRouter(prefix="/v1/auth", tags=["authentication"])
 bearer = HTTPBearer(auto_error=False)
 password_hasher = PasswordHasher(time_cost=2, memory_cost=19456, parallelism=1)
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9_-]{43}")
 RATE_WINDOW_SECONDS = 60
+# A remembered device stays signed in while it is used at least monthly,
+# and must sign in again with the password after 180 days.
+DEVICE_IDLE = timedelta(days=30)
+DEVICE_LIFETIME = timedelta(days=180)
 
 
 class ErrorResponse(BaseModel):
@@ -41,11 +45,24 @@ class Credentials(BaseModel):
         return value.lower()
 
 
+class Login(Credentials):
+    remember_device: bool = Field(default=False, strict=True)
+
+
+class RefreshRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    refresh_token: SecretStr
+
+
 class AccessToken(BaseModel):
     account_id: UUID
     access_token: str
     token_type: Literal["bearer"] = "bearer"
     expires_in: int
+    refresh_token: str | None = Field(
+        default=None,
+        description="Present when the device is remembered. Rotated on every refresh.",
+    )
 
 
 class Account(BaseModel):
@@ -195,7 +212,7 @@ def register(data: Credentials, request: Request) -> Response:
         401: {"model": ErrorResponse, "description": "Invalid credentials"},
     },
 )
-def login(data: Credentials, request: Request) -> AccessToken:
+def login(data: Login, request: Request) -> AccessToken:
     throttle(request, "login", data.email, ip_limit=30, email_limit=10)
     state = request.app.state
     with state.engine.connect() as connection:
@@ -214,23 +231,126 @@ def login(data: Credentials, request: Request) -> AccessToken:
         raise HTTPException(401, "Invalid credentials")
 
     ttl = state.settings.session_ttl_seconds
-    token = token_urlsafe(32)
     with state.engine.begin() as connection:
+        prune_expired(connection)
+        device = refresh = None
+        if data.remember_device:
+            device, refresh = uuid4(), token_urlsafe(32)
+            connection.execute(
+                insert(device_sessions).values(
+                    id=device,
+                    account_id=account.id,
+                    token_digest=digest_of(refresh),
+                    created_at=func.now(),
+                    expires_at=func.now() + DEVICE_IDLE,
+                    absolute_expires_at=func.now() + DEVICE_LIFETIME,
+                )
+            )
+        token = issue_access(connection, account.id, ttl, device)
+    return AccessToken(
+        account_id=account.id, access_token=token, expires_in=ttl, refresh_token=refresh
+    )
+
+
+def digest_of(token: str) -> bytes:
+    return hashlib.sha256(token.encode("ascii")).digest()
+
+
+def prune_expired(connection) -> None:
+    for table, key in (
+        (sessions, sessions.c.token_digest),
+        (device_sessions, device_sessions.c.id),
+    ):
         expired = (
-            select(sessions.c.token_digest)
-            .where(sessions.c.expires_at <= func.now())
-            .order_by(sessions.c.expires_at)
+            select(key)
+            .where(table.c.expires_at <= func.now())
+            .order_by(table.c.expires_at)
             .limit(100)
         )
-        connection.execute(delete(sessions).where(sessions.c.token_digest.in_(expired)))
-        connection.execute(
-            insert(sessions).values(
-                token_digest=hashlib.sha256(token.encode("ascii")).digest(),
-                account_id=account.id,
-                expires_at=func.now() + timedelta(seconds=ttl),
-            )
+        connection.execute(delete(table).where(key.in_(expired)))
+
+
+def issue_access(connection, account_id: UUID, ttl: int, device: UUID | None) -> str:
+    token = token_urlsafe(32)
+    connection.execute(
+        insert(sessions).values(
+            token_digest=digest_of(token),
+            account_id=account_id,
+            expires_at=func.now() + timedelta(seconds=ttl),
+            device_session_id=device,
         )
-    return AccessToken(account_id=account.id, access_token=token, expires_in=ttl)
+    )
+    return token
+
+
+@router.post(
+    "/refresh",
+    responses={
+        **service_errors,
+        401: {"model": ErrorResponse, "description": "Invalid or expired device"},
+        422: {"model": ErrorResponse, "description": "Invalid request"},
+    },
+)
+def refresh(data: RefreshRequest, request: Request) -> AccessToken:
+    """Trade a remembered device's token for a new access and device token."""
+    presented = data.refresh_token.get_secret_value()
+    if TOKEN_PATTERN.fullmatch(presented) is None:
+        raise HTTPException(401, "Invalid or expired device")
+    digest = digest_of(presented)
+    ttl = request.app.state.settings.session_ttl_seconds
+    with request.app.state.engine.begin() as connection:
+        device = connection.execute(
+            select(
+                device_sessions.c.id,
+                device_sessions.c.account_id,
+                (device_sessions.c.expires_at > func.now()).label("idle_ok"),
+                (device_sessions.c.absolute_expires_at > func.now()).label("alive"),
+            )
+            .where(device_sessions.c.token_digest == digest)
+            .with_for_update()
+        ).one_or_none()
+        if device is None:
+            # A replaced token came back: someone else may hold the device's
+            # tokens, so the device signs out everywhere.
+            connection.execute(
+                delete(device_sessions).where(
+                    device_sessions.c.previous_digest == digest
+                )
+            )
+            revoked = True
+        elif not (device.idle_ok and device.alive):
+            connection.execute(
+                delete(device_sessions).where(device_sessions.c.id == device.id)
+            )
+            revoked = True
+        else:
+            revoked = False
+            rotated = token_urlsafe(32)
+            connection.execute(
+                update(device_sessions)
+                .where(device_sessions.c.id == device.id)
+                .values(
+                    previous_digest=digest,
+                    token_digest=digest_of(rotated),
+                    expires_at=func.least(
+                        func.now() + DEVICE_IDLE,
+                        device_sessions.c.absolute_expires_at,
+                    ),
+                )
+            )
+            # Only the newest access token of a device stays valid.
+            connection.execute(
+                delete(sessions).where(sessions.c.device_session_id == device.id)
+            )
+            token = issue_access(connection, device.account_id, ttl, device.id)
+    if revoked:
+        raise HTTPException(401, "Invalid or expired device")
+    return AccessToken(
+        account_id=device.account_id,
+        access_token=token,
+        expires_in=ttl,
+        refresh_token=rotated,
+    )
 
 
 @router.get("/me", responses=session_responses)
@@ -261,13 +381,20 @@ def logout(
     request: Request, digest: Annotated[bytes, Depends(session_digest)]
 ) -> Response:
     with request.app.state.engine.begin() as connection:
-        deleted = connection.scalar(
+        deleted = connection.execute(
             delete(sessions)
             .where(
                 sessions.c.token_digest == digest, sessions.c.expires_at > func.now()
             )
-            .returning(sessions.c.account_id)
-        )
+            .returning(sessions.c.account_id, sessions.c.device_session_id)
+        ).one_or_none()
+        if deleted is not None and deleted.device_session_id is not None:
+            # Signing out forgets the device too.
+            connection.execute(
+                delete(device_sessions).where(
+                    device_sessions.c.id == deleted.device_session_id
+                )
+            )
     if deleted is None:
         raise invalid_session()
     return Response(status_code=204)
