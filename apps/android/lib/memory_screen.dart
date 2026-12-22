@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'chat_api.dart';
 import 'memory_repository.dart';
 import 'strings.dart';
+import 'text_direction.dart';
 
 class MemoryScreen extends StatefulWidget {
   const MemoryScreen({
@@ -196,7 +197,10 @@ class _MemoryScreenState extends State<MemoryScreen> {
         (!item.cloud || repository.syncEnabled);
     return Card(
       child: ListTile(
-        title: Text(item.content),
+        title: Text(
+          item.content,
+          textDirection: contentDirection(item.content),
+        ),
         subtitle: Text(
           "${tr('memoryCategory_${item.category}')} · "
           "${tr(repository.pending(item.id)
@@ -215,7 +219,10 @@ class _MemoryScreenState extends State<MemoryScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SelectableText(item.content),
+                  SelectableText(
+                    item.content,
+                    textDirection: contentDirection(item.content),
+                  ),
                   Text(
                     "${tr('memoryProvenance')} · ${tr(item.source == 'mock_proposal' ? 'memorySourceProposal' : 'memoryApproved')}",
                   ),

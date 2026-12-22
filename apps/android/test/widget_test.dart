@@ -353,4 +353,58 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Gemini was busy, so Groq answered.'), findsOneWidget);
   });
+
+  testWidgets('messages and the composer follow their own language', (
+    tester,
+  ) async {
+    final api = TestChatApi();
+    api.rows['known'] = [
+      const ChatMessage(1, 'user', 'Hello?'),
+      const ChatMessage(2, 'assistant', 'فكرة حلوة! وين حابب تروح؟'),
+    ];
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
+    await enterCredentials(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+    if (find.text('العربية').evaluate().isNotEmpty) {
+      Navigator.of(tester.element(find.text('العربية'))).pop();
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Previous chat'));
+    await tester.pumpAndSettle();
+
+    TextDirection? direction(String text) => tester
+        .widget<SelectableText>(find.widgetWithText(SelectableText, text))
+        .textDirection;
+    expect(direction('Hello?'), TextDirection.ltr);
+    expect(direction('فكرة حلوة! وين حابب تروح؟'), TextDirection.rtl);
+    expect(
+      tester
+          .widget<Text>(
+            find.descendant(
+              of: find.byType(AppBar),
+              matching: find.text('Previous chat'),
+            ),
+          )
+          .textDirection,
+      TextDirection.ltr,
+    );
+
+    TextDirection? composer() => tester
+        .widget<TextField>(find.byKey(const Key('composer')))
+        .textDirection;
+    expect(composer(), isNull);
+    await tester.enterText(find.byKey(const Key('composer')), 'Hi there.');
+    await tester.pump();
+    expect(composer(), TextDirection.ltr);
+    await tester.enterText(find.byKey(const Key('composer')), 'مرحبا.');
+    await tester.pump();
+    expect(composer(), TextDirection.rtl);
+  });
 }
