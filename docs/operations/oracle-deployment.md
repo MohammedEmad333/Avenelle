@@ -13,11 +13,20 @@ Production verifies the database certificate. `make-secrets.sh` creates a privat
 ## First deployment
 
 1. **DNS.** In Cloudflare, add an `A` record `avenelle` → the server's public IP, proxied (orange cloud), like the other `edubridge.win` sites.
-2. **Check the subnet is free.** It must print nothing:
+2. **Pick a free subnet.** The API's `edge` network defaults to `172.31.210.0/24`, which Docker refuses if any existing network or route contains it, for example `172.31.0.0/16` or `172.16.0.0/12`. List what is taken:
 
    ```bash
-   docker network inspect $(docker network ls -q) --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}' | grep 172.31.210.
+   docker network inspect $(docker network ls -q) --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}} {{end}}' | sort -k2 -V
+   ip -4 route
    ```
+
+   If the default overlaps, choose a free `/24` and set it, with its `.1` gateway, in `deploy/oracle/.env` (after cloning in the next step):
+
+   ```bash
+   printf 'AVENELLE_EDGE_SUBNET=10.210.0.0/24\nAVENELLE_EDGE_GATEWAY=10.210.0.1\n' > ~/Avenelle/deploy/oracle/.env
+   ```
+
+   The gateway is also the only address the API trusts for forwarded client addresses.
 
 3. **Clone and create secrets.**
 
