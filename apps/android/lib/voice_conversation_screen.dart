@@ -86,11 +86,28 @@ class VoiceConversationScreen extends StatelessWidget {
               Text(tr('dialogueProcessing'), textAlign: TextAlign.center),
               const SizedBox(height: 26),
               Center(
-                child: AvatarView(
-                  activity: activity,
-                  preferences: avatar,
-                  compactSize: 92,
-                  largeSize: 118,
+                // A soft warm glow behind Avenelle.
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: RadialGradient(
+                      colors: [
+                        Theme.of(context).colorScheme.primary
+                            .withValues(alpha: .28),
+                        Theme.of(context).colorScheme.primary
+                            .withValues(alpha: 0),
+                      ],
+                    ),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(36),
+                    child: AvatarView(
+                      activity: activity,
+                      preferences: avatar,
+                      compactSize: 92,
+                      largeSize: 118,
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),

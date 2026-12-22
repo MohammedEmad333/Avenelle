@@ -1,6 +1,12 @@
 const _translations = <String, (String, String)>{
   'tagline': ('Your AI. Your world. Your companion.', 'ذكاؤك. عالمك. رفيقتك.'),
   'signIn': ('Sign in', 'تسجيل الدخول'),
+  'welcomeBack': ('Welcome back', 'أهلًا بعودتك'),
+  'sectionConversation': ('Conversation', 'المحادثة'),
+  'sectionAccount': ('Account', 'الحساب'),
+  'suggestPlan': ('Help me plan my day', 'ساعديني في تنظيم يومي'),
+  'suggestTalk': ('I just want to talk', 'أريد أن أتحدث قليلًا'),
+  'suggestLearn': ('Teach me something new', 'علّميني شيئًا جديدًا'),
   'register': ('Create account', 'إنشاء حساب'),
   'email': ('Email', 'البريد الإلكتروني'),
   'password': ('Password', 'كلمة المرور'),
