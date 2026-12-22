@@ -13,7 +13,9 @@ chmod 700 "$DEST"
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 tmp="$DEST/.avenelle-$stamp.dump.partial"
 trap 'rm -f "$tmp"' EXIT
-docker compose exec -T db pg_dump -U avenelle_admin -d avenelle -Fc > "$tmp"
+# </dev/null: without it, exec reads this script's stdin, and when the script
+# is piped into bash (bash <<EOF) it swallows the commands that follow.
+docker compose exec -T db pg_dump -U avenelle_admin -d avenelle -Fc </dev/null > "$tmp"
 # A custom-format dump starts with PGDMP; anything else is an error page.
 [ "$(head -c5 "$tmp")" = PGDMP ] || { echo "backup failed: not a pg_dump file" >&2; exit 1; }
 mv "$tmp" "$DEST/avenelle-$stamp.dump"
