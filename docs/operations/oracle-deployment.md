@@ -1,0 +1,90 @@
+# Deploying the API on the Oracle server
+
+The API runs at `https://avenelle.edubridge.win` on the shared Oracle server (Ubuntu 24.04, arm64). Cloudflare proxies the hostname to Caddy, and Caddy forwards to the API on `127.0.0.1:8210`. [`deploy/oracle/compose.yaml`](../../deploy/oracle/compose.yaml) runs three services under the Compose project `avenelle`:
+
+| Service | Role |
+| --- | --- |
+| `db` | PostgreSQL 17 with TLS, on an internal network with no route outside. Data lives in the `avenelle_db-data` volume. |
+| `migrate` | Runs `alembic upgrade head` as the schema owner `avenelle_owner`, then grants the runtime role (`python -m avenelle.runtime_grants avenelle_app`). It exits when done. |
+| `api` | Uvicorn as `avenelle_app`, with production settings, access logs off and forwarded headers trusted only from the Compose gateway `172.31.210.1`. |
+
+Production verifies the database certificate. `make-secrets.sh` creates a private CA for this deployment and a certificate for the `db` host. Public registration is off in production; accounts are created with `python -m avenelle.create_account`.
+
+## First deployment
+
+1. **DNS.** In Cloudflare, add an `A` record `avenelle` → the server's public IP, proxied (orange cloud), like the other `edubridge.win` sites.
+2. **Check the subnet is free.** It must print nothing:
+
+   ```bash
+   docker network inspect $(docker network ls -q) --format '{{.Name}} {{range .IPAM.Config}}{{.Subnet}}{{end}}' | grep 172.31.210.
+   ```
+
+3. **Clone and create secrets.**
+
+   ```bash
+   git clone https://github.com/MohammedEmad333/Avenelle.git ~/Avenelle
+   cd ~/Avenelle/deploy/oracle
+   ./make-secrets.sh https://avenelle.edubridge.win
+   ```
+
+   Back up `~/Avenelle/deploy/oracle/secrets` privately. Losing `keys/` makes stored provider keys and memories unreadable.
+
+4. **Start.**
+
+   ```bash
+   docker compose up -d --build
+   docker compose ps
+   curl -s http://127.0.0.1:8210/health/ready
+   ```
+
+   `migrate` shows `Exited (0)`, `api` and `db` show `healthy`, and the health check returns `{"status":"ready"}`.
+
+5. **Caddy.** Back up the Caddyfile, append the site, validate and reload:
+
+   ```bash
+   cp ~/caddy/Caddyfile ~/caddy/Caddyfile.pre-avenelle-$(date -u +%Y%m%dT%H%M%SZ).bak
+   cat >> ~/caddy/Caddyfile <<'CADDY'
+
+   avenelle.edubridge.win {
+   	import edubridge_security_headers
+   	reverse_proxy 127.0.0.1:8210 {
+   		# The real client, resolved through the trusted Cloudflare ranges.
+   		header_up X-Forwarded-For {client_ip}
+   	}
+   }
+   CADDY
+   docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+   docker exec caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+   curl -s https://avenelle.edubridge.win/health/ready
+   ```
+
+   Replacing the header matters: by default Caddy appends the Cloudflare address, and the API would rate-limit by Cloudflare's address instead of the client's.
+
+6. **Create the owner account.** The password is typed twice and never shown:
+
+   ```bash
+   docker compose exec api python -m avenelle.create_account you@example.com
+   ```
+
+7. **Build the app** for the public address:
+
+   ```bash
+   flutter build apk --release --dart-define=AVENELLE_API_URL=https://avenelle.edubridge.win
+   ```
+
+## Updates
+
+```bash
+cd ~/Avenelle && git pull --ff-only
+cd deploy/oracle && docker compose up -d --build
+```
+
+`migrate` runs again before the API restarts. Back up the database before releases with migrations:
+
+```bash
+docker compose exec -T db pg_dump -U avenelle_admin -d avenelle -Fc > ~/avenelle-$(date -u +%Y%m%dT%H%M%SZ).dump
+```
+
+## Optional: Google billing check
+
+Copy the OAuth client file into `secrets/keys/google-oauth` (owner `10001`, mode `600`), add `AVENELLE_GOOGLE_OAUTH_FILE=/keys/google-oauth` to `secrets/api.env`, add `https://avenelle.edubridge.win/v1/providers/gemini/billing/callback` as an authorized redirect URI in the Google Cloud console, then run `docker compose up -d`.
