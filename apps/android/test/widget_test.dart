@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:avenelle/chat_api.dart';
 import 'package:avenelle/main.dart';
+import 'package:avenelle/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -155,6 +156,47 @@ void main() {
     expect(find.text('Previously saved reply'), findsOneWidget);
   });
 
+  testWidgets('a starter suggestion fills the composer without sending', (
+    tester,
+  ) async {
+    final api = TestChatApi();
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
+    await enterCredentials(tester);
+    await tester.tap(find.byKey(const Key('suggestPlan')));
+    await tester.pump();
+    final composer = tester.widget<TextField>(
+      find.byKey(const Key('composer')),
+    );
+    expect(composer.controller!.text, 'Help me plan my day');
+    expect(find.text('Help me plan my day'), findsNWidgets(2));
+  });
+
+  testWidgets('message bubbles use the warm theme colours', (tester) async {
+    final api = TestChatApi();
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
+    await enterCredentials(tester);
+    await tester.tap(find.byIcon(Icons.menu));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Previous chat'));
+    await tester.pumpAndSettle();
+    final bubble = tester.widget<Container>(
+      find
+          .ancestor(
+            of: find.text('Previously saved reply'),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    expect(
+      (bubble.decoration! as BoxDecoration).color,
+      AvenelleTheme.light.colorScheme.surfaceContainerHigh,
+    );
+  });
+
   testWidgets('hides account creation when the server disables sign-up', (
     tester,
   ) async {
@@ -232,6 +274,8 @@ void main() {
     await tester.pump();
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Sign out'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();
     await enterCredentials(tester);
@@ -294,6 +338,8 @@ void main() {
     expect(find.text('Address me as'), findsOneWidget);
     expect(chip('Male').selected, isTrue);
 
+    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Female'));
+    await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(ChoiceChip, 'Female'));
     await tester.pumpAndSettle();
     expect(api.saved, ['female']);

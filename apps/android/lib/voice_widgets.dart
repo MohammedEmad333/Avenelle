@@ -156,14 +156,12 @@ class _VoicePreferencesState extends State<VoicePreferences> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Divider(),
         Text(
-          tr('voiceSettings'),
-          style: Theme.of(context).textTheme.titleMedium,
+          tr('voicePrivacy'),
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
-        const SizedBox(height: 8),
-        Text(tr('voicePrivacy')),
-        const SizedBox(height: 10),
+        const SizedBox(height: 16),
         DropdownButtonFormField<String>(
           initialValue: settings.language,
           decoration: InputDecoration(labelText: tr('voiceLanguageLabel')),
@@ -191,6 +189,7 @@ class _VoicePreferencesState extends State<VoicePreferences> {
           value: settings.autoSpeak,
           onChanged: (enabled) => _change(autoSpeak: enabled),
         ),
+        const SizedBox(height: 12),
         FutureBuilder<List<InstalledVoice>>(
           future: _voices,
           builder: (context, snapshot) {

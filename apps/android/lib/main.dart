@@ -16,10 +16,7 @@ import 'voice_conversation_screen.dart';
 import 'voice_dialogue.dart';
 import 'voice_widgets.dart';
 import 'text_direction.dart';
-
-const _violet = Color(0xFFBCA6FF);
-const _teal = Color(0xFF76DEC9);
-const _background = Color(0xFF111019);
+import 'theme.dart';
 
 void main() => runApp(const AvenelleApp());
 
@@ -547,132 +544,183 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+      ),
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, updateSheet) {
           return SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 4, 24, 24),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    tr('settings'),
-                    style: Theme.of(context).textTheme.titleLarge,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                    child: Text(
+                      tr('settings'),
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
                   ),
-                  const SizedBox(height: 18),
-                  Text(tr('language')),
-                  Wrap(
-                    spacing: 10,
+                  SettingsSection(
+                    icon: Icons.forum_outlined,
+                    title: tr('sectionConversation'),
                     children: [
-                      for (final (name, arabic) in [
-                        ('English', false),
-                        ('العربية', true),
+                      FieldLabel(tr('language')),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final (name, arabic) in [
+                            ('English', false),
+                            ('العربية', true),
+                          ])
+                            ChoiceChip(
+                              label: Text(name),
+                              selected: _arabic == arabic,
+                              onSelected: (_) {
+                                setState(() => _arabic = arabic);
+                                Navigator.pop(sheetContext);
+                              },
+                            ),
+                        ],
+                      ),
+                      if (_signedIn) ...[
+                        const SizedBox(height: 8),
+                        FieldLabel(tr('tone')),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final tone in ['balanced', 'warm', 'concise'])
+                              ChoiceChip(
+                                label: Text(tr(tone)),
+                                selected: _tone == tone,
+                                onSelected: (_) {
+                                  setState(() => _tone = tone);
+                                  updateSheet(() {});
+                                },
+                              ),
+                          ],
+                        ),
+                        if (_api is AccountApi) ...[
+                          const SizedBox(height: 8),
+                          FieldLabel(tr('address')),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              for (final address in addressChoices)
+                                ChoiceChip(
+                                  label: Text(tr('address_$address')),
+                                  selected: _address == address,
+                                  onSelected: (_) => unawaited(
+                                    _chooseAddress(
+                                      address,
+                                      () => updateSheet(() {}),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            tr('addressHint'),
+                            style: Theme.of(context).textTheme.bodySmall
+                                ?.copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ],
+                      ],
+                    ],
+                  ),
+                  if (_signedIn) ...[
+                    SettingsSection(
+                      icon: Icons.graphic_eq,
+                      title: tr('voiceSettings'),
+                      children: [
+                        VoicePreferences(voice: _voice, arabic: _arabic),
+                      ],
+                    ),
+                    if (_api case final ProviderStatusApi providers)
+                      SettingsSection(
+                        icon: Icons.cloud_outlined,
+                        title: tr('providerHeading'),
+                        children: [
+                          ProviderSettings(api: providers, arabic: _arabic),
+                        ],
+                      ),
+                  ],
+                  SettingsSection(
+                    icon: Icons.face_retouching_natural,
+                    title: tr('avatarTitle'),
+                    children: [
+                      Center(
+                        child: AvatarView(
+                          activity: AvatarActivity.idle,
+                          preferences: _avatar,
+                          expression: AvatarExpression.cheerful,
+                        ),
+                      ),
+                      for (final (labelKey, value, change) in [
+                        (
+                          'avatarVisible',
+                          _avatar.visible,
+                          (bool value) => _avatar.withChanges(visible: value),
+                        ),
+                        (
+                          'avatarAnimate',
+                          _avatar.animate,
+                          (bool value) => _avatar.withChanges(animate: value),
+                        ),
+                        (
+                          'avatarReduced',
+                          _avatar.reducedMotion,
+                          (bool value) =>
+                              _avatar.withChanges(reducedMotion: value),
+                        ),
+                        (
+                          'avatarLarge',
+                          _avatar.large,
+                          (bool value) => _avatar.withChanges(large: value),
+                        ),
                       ])
-                        ChoiceChip(
-                          label: Text(name),
-                          selected: _arabic == arabic,
-                          onSelected: (_) {
-                            setState(() => _arabic = arabic);
-                            Navigator.pop(sheetContext);
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(tr(labelKey)),
+                          value: value,
+                          onChanged: (enabled) {
+                            setState(() => _avatar = change(enabled));
+                            updateSheet(() {});
                           },
                         ),
                     ],
                   ),
-                  if (_signedIn) ...[
-                    const SizedBox(height: 16),
-                    Text(tr('tone')),
-                    Wrap(
-                      spacing: 10,
+                  if (_signedIn)
+                    SettingsSection(
+                      icon: Icons.person_outline,
+                      title: tr('sectionAccount'),
                       children: [
-                        for (final tone in ['balanced', 'warm', 'concise'])
-                          ChoiceChip(
-                            label: Text(tr(tone)),
-                            selected: _tone == tone,
-                            onSelected: (_) {
-                              setState(() => _tone = tone);
-                              updateSheet(() {});
-                            },
+                        OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Theme.of(context)
+                                .colorScheme
+                                .error,
                           ),
+                          onPressed: () {
+                            Navigator.pop(sheetContext);
+                            unawaited(_signOut());
+                          },
+                          icon: const Icon(Icons.logout),
+                          label: Text(tr('signOut')),
+                        ),
                       ],
-                    ),
-                    if (_api is AccountApi) ...[
-                      const SizedBox(height: 12),
-                      Text(tr('address')),
-                      Wrap(
-                        spacing: 10,
-                        children: [
-                          for (final address in addressChoices)
-                            ChoiceChip(
-                              label: Text(tr('address_$address')),
-                              selected: _address == address,
-                              onSelected: (_) => unawaited(
-                                _chooseAddress(
-                                  address,
-                                  () => updateSheet(() {}),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      Text(
-                        tr('addressHint'),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ],
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        unawaited(_signOut());
-                      },
-                      icon: const Icon(Icons.logout),
-                      label: Text(tr('signOut')),
-                    ),
-                    const SizedBox(height: 12),
-                    VoicePreferences(voice: _voice, arabic: _arabic),
-                    if (_api case final ProviderStatusApi providers)
-                      ProviderSettings(api: providers, arabic: _arabic),
-                  ],
-                  const SizedBox(height: 16),
-                  Text(tr('avatarTitle')),
-                  Center(
-                    child: AvatarView(
-                      activity: AvatarActivity.idle,
-                      preferences: _avatar,
-                      expression: AvatarExpression.cheerful,
-                    ),
-                  ),
-                  for (final (labelKey, value, change) in [
-                    (
-                      'avatarVisible',
-                      _avatar.visible,
-                      (bool value) => _avatar.withChanges(visible: value),
-                    ),
-                    (
-                      'avatarAnimate',
-                      _avatar.animate,
-                      (bool value) => _avatar.withChanges(animate: value),
-                    ),
-                    (
-                      'avatarReduced',
-                      _avatar.reducedMotion,
-                      (bool value) => _avatar.withChanges(reducedMotion: value),
-                    ),
-                    (
-                      'avatarLarge',
-                      _avatar.large,
-                      (bool value) => _avatar.withChanges(large: value),
-                    ),
-                  ])
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: Text(tr(labelKey)),
-                      value: value,
-                      onChanged: (enabled) {
-                        setState(() => _avatar = change(enabled));
-                        updateSheet(() {});
-                      },
                     ),
                 ],
               ),
@@ -695,7 +743,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     icon: const Icon(Icons.tune),
   );
 
-  Widget _feedback({VoidCallback? retry}) {
+  Widget _feedback(BuildContext context, {VoidCallback? retry}) {
     final message = _error ?? _notice;
     if (message == null) return const SizedBox.shrink();
     return Semantics(
@@ -705,7 +753,11 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
           Expanded(
             child: Text(
               tr(message),
-              style: TextStyle(color: _error == null ? _teal : _violet),
+              style: TextStyle(
+                color: _error == null
+                    ? Theme.of(context).colorScheme.tertiary
+                    : Theme.of(context).colorScheme.error,
+              ),
             ),
           ),
           if (_error != null && retry != null)
@@ -715,84 +767,149 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     );
   }
 
-  Widget _auth(BuildContext context) => Scaffold(
-    appBar: AppBar(actions: [_settingsButton(context)]),
-    body: SafeArea(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
-            child: AutofillGroup(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Icon(Icons.auto_awesome, size: 42, color: _violet),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Avenelle',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.displaySmall,
-                  ),
-                  const SizedBox(height: 8),
-                  Text(tr('tagline'), textAlign: TextAlign.center),
-                  const SizedBox(height: 36),
-                  TextField(
-                    key: const Key('email'),
-                    controller: _email,
-                    enabled: !_loading,
-                    keyboardType: TextInputType.emailAddress,
-                    autofillHints: const [AutofillHints.email],
-                    decoration: InputDecoration(labelText: tr('email')),
-                  ),
-                  const SizedBox(height: 14),
-                  TextField(
-                    key: const Key('password'),
-                    controller: _password,
-                    enabled: !_loading,
-                    obscureText: true,
-                    autocorrect: false,
-                    enableSuggestions: false,
-                    autofillHints: [
-                      _register
-                          ? AutofillHints.newPassword
-                          : AutofillHints.password,
+  Widget _auth(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        actions: [_settingsButton(context)],
+      ),
+      extendBodyBehindAppBar: true,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              scheme.primaryContainer.withValues(alpha: .55),
+              scheme.surface,
+              scheme.surface,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: AvatarView(
+                          activity: AvatarActivity.idle,
+                          preferences: _avatar.withChanges(
+                            large: MediaQuery.sizeOf(context).height > 720,
+                          ),
+                          expression: AvatarExpression.cheerful,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        'Avenelle',
+                        textAlign: TextAlign.center,
+                        style: text.headlineLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        tr('tagline'),
+                        textAlign: TextAlign.center,
+                        style: text.bodyLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: 20),
+                      Card(
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (!_register) ...[
+                                Text(tr('welcomeBack'), style: text.titleLarge),
+                                const SizedBox(height: 14),
+                              ],
+                              TextField(
+                                key: const Key('email'),
+                                controller: _email,
+                                enabled: !_loading,
+                                keyboardType: TextInputType.emailAddress,
+                                autofillHints: const [AutofillHints.email],
+                                decoration: InputDecoration(
+                                  labelText: tr('email'),
+                                  prefixIcon: const Icon(Icons.mail_outline),
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextField(
+                                key: const Key('password'),
+                                controller: _password,
+                                enabled: !_loading,
+                                obscureText: true,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                autofillHints: [
+                                  _register
+                                      ? AutofillHints.newPassword
+                                      : AutofillHints.password,
+                                ],
+                                onSubmitted: (_) =>
+                                    _loading ? null : _authenticate(),
+                                decoration: InputDecoration(
+                                  labelText: tr('password'),
+                                  prefixIcon: const Icon(Icons.lock_outline),
+                                  helperText: _register
+                                      ? tr('passwordHint')
+                                      : null,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              _feedback(context),
+                              const SizedBox(height: 8),
+                              FilledButton(
+                                key: const Key('authenticate'),
+                                onPressed: _loading ? null : _authenticate,
+                                child: Text(
+                                  tr(_register ? 'register' : 'signIn'),
+                                ),
+                              ),
+                              if (_loading) ...[
+                                const SizedBox(height: 12),
+                                const LinearProgressIndicator(),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (widget.openRegistration) ...[
+                        const SizedBox(height: 8),
+                        TextButton(
+                          key: const Key('toggleRegister'),
+                          onPressed: _loading
+                              ? null
+                              : () => setState(() {
+                                  _register = !_register;
+                                  _notice = _error = null;
+                                  _password.clear();
+                                }),
+                          child: Text(tr(_register ? 'signIn' : 'register')),
+                        ),
+                      ],
                     ],
-                    onSubmitted: (_) => _loading ? null : _authenticate(),
-                    decoration: InputDecoration(
-                      labelText: tr('password'),
-                      helperText: _register ? tr('passwordHint') : null,
-                    ),
                   ),
-                  const SizedBox(height: 12),
-                  _feedback(),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    key: const Key('authenticate'),
-                    onPressed: _loading ? null : _authenticate,
-                    child: Text(tr(_register ? 'register' : 'signIn')),
-                  ),
-                  if (widget.openRegistration)
-                    TextButton(
-                      key: const Key('toggleRegister'),
-                      onPressed: _loading
-                          ? null
-                          : () => setState(() {
-                              _register = !_register;
-                              _notice = _error = null;
-                              _password.clear();
-                            }),
-                      child: Text(tr(_register ? 'signIn' : 'register')),
-                    ),
-                  if (_loading) const LinearProgressIndicator(),
-                ],
+                ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _drawer(BuildContext context) => Drawer(
     child: SafeArea(
@@ -800,10 +917,33 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
         padding: const EdgeInsets.all(14),
         children: [
           Padding(
-            padding: const EdgeInsets.all(12),
-            child: Text(
-              tr('history'),
-              style: Theme.of(context).textTheme.titleLarge,
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 18),
+            child: Row(
+              children: [
+                AvatarView(
+                  activity: AvatarActivity.idle,
+                  preferences: _avatar.withChanges(large: false),
+                  expression: AvatarExpression.cheerful,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Avenelle',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                      Text(
+                        tr('history'),
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
           FilledButton.tonalIcon(
@@ -818,6 +958,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
             icon: const Icon(Icons.add),
             label: Text(tr('new')),
           ),
+          const SizedBox(height: 10),
           if (_api case final HttpChatApi api)
             ListTile(
               leading: const Icon(Icons.fact_check_outlined),
@@ -859,49 +1000,87 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     ),
   );
 
-  Widget _bubble(String role, String text, {bool playable = false}) {
+  Widget _bubble(
+    BuildContext context,
+    String role,
+    String text, {
+    bool playable = false,
+  }) {
     final user = role == 'user';
+    final scheme = Theme.of(context).colorScheme;
+    const round = Radius.circular(22);
+    const tail = Radius.circular(6);
     return Align(
       alignment: user
           ? AlignmentDirectional.centerEnd
           : AlignmentDirectional.centerStart,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 600),
-        margin: const EdgeInsets.symmetric(vertical: 7),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: user ? const Color(0xFF302448) : const Color(0xFF1C252A),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              user ? tr('you') : 'Avenelle',
-              style: TextStyle(color: user ? _violet : _teal),
+      child: Semantics(
+        container: true,
+        label: user ? tr('you') : 'Avenelle',
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 560),
+          margin: EdgeInsetsDirectional.only(
+            top: 5,
+            bottom: 5,
+            start: user ? 48 : 0,
+            end: user ? 0 : 48,
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+          decoration: BoxDecoration(
+            color: user ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+            borderRadius: BorderRadiusDirectional.only(
+              topStart: round,
+              topEnd: round,
+              bottomStart: user ? round : tail,
+              bottomEnd: user ? tail : round,
             ),
-            const SizedBox(height: 5),
-            SelectableText(text, textDirection: contentDirection(text)),
-            if (!user && playable)
-              IconButton(
-                tooltip: tr(
-                  _voice.phase == VoicePhase.speaking
-                      ? 'voiceStopSpeech'
-                      : 'voicePlay',
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!user) ...[
+                Text(
+                  'Avenelle',
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: scheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-                onPressed: _voice.phase == VoicePhase.speaking
-                    ? _voice.cancel
-                    : _voice.active
-                    ? null
-                    : () => _voice.play(text),
-                icon: Icon(
-                  _voice.phase == VoicePhase.speaking
-                      ? Icons.stop_circle_outlined
-                      : Icons.volume_up_outlined,
+                const SizedBox(height: 4),
+              ],
+              SelectableText(
+                text,
+                textDirection: contentDirection(text),
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: user ? scheme.onPrimaryContainer : scheme.onSurface,
                 ),
               ),
-          ],
+              if (!user && playable)
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: tr(
+                      _voice.phase == VoicePhase.speaking
+                          ? 'voiceStopSpeech'
+                          : 'voicePlay',
+                    ),
+                    onPressed: _voice.phase == VoicePhase.speaking
+                        ? _voice.cancel
+                        : _voice.active
+                        ? null
+                        : () => _voice.play(text),
+                    icon: Icon(
+                      _voice.phase == VoicePhase.speaking
+                          ? Icons.stop_circle_outlined
+                          : Icons.volume_up_outlined,
+                      size: 20,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -991,10 +1170,10 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     );
     final rows = [
       for (final item in _messages)
-        _bubble(item.role, item.text, playable: true),
-      if (_pending != null) _bubble('user', _pending!),
+        _bubble(context, item.role, item.text, playable: true),
+      if (_pending != null) _bubble(context, 'user', _pending!),
       if (_pending != null)
-        _bubble('assistant', _delta.isEmpty ? tr('thinking') : _delta),
+        _bubble(context, 'assistant', _delta.isEmpty ? tr('thinking') : _delta),
     ];
     return Scaffold(
       appBar: AppBar(
@@ -1039,64 +1218,11 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Row(
-                    children: [
-                      AvatarView(
-                        activity: activity,
-                        preferences: _avatar,
-                        expression:
-                            _messages.isEmpty && activity == AvatarActivity.idle
-                            ? AvatarExpression.cheerful
-                            : AvatarExpression.neutral,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ListTile(
-                          dense: true,
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          tileColor: const Color(0xFF1C252A),
-                          title: Text(
-                            tr(_cloudChat ? 'geminiActive' : 'mock'),
-                            style: const TextStyle(color: _teal),
-                          ),
-                          subtitle: Text(
-                            tr(
-                              _cloudChat ? 'geminiActiveDetail' : 'mockDetail',
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  _companionHeader(context, activity),
                   if (_loading) const LinearProgressIndicator(),
                   Expanded(
                     child: rows.isEmpty
-                        ? Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(
-                                  Icons.auto_awesome,
-                                  size: 36,
-                                  color: _violet,
-                                ),
-                                const SizedBox(height: 12),
-                                Text(
-                                  tr('welcome'),
-                                  style: Theme.of(context).textTheme.titleLarge,
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.all(6),
-                                  child: Text(tr('welcomeDetail')),
-                                ),
-                              ],
-                            ),
-                          )
+                        ? _emptyState(context)
                         : ListView(
                             reverse: true,
                             padding: const EdgeInsets.symmetric(vertical: 10),
@@ -1118,6 +1244,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                           ),
                   ),
                   _feedback(
+                    context,
                     retry: _busy
                         ? null
                         : switch (_failedTurn) {
@@ -1132,70 +1259,208 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                           },
                   ),
                   VoiceStatus(voice: _voice, arabic: _arabic),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
-                        child: ValueListenableBuilder<TextEditingValue>(
-                          valueListenable: _message,
-                          // The box follows the language being typed.
-                          builder: (context, value, _) => TextField(
-                            key: const Key('composer'),
-                            controller: _message,
-                            textDirection: contentDirection(value.text),
-                            minLines: 1,
-                            maxLines: 4,
-                            maxLength: 4000,
-                            decoration: InputDecoration(
-                              hintText: tr('message'),
-                              counterText: '',
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      if (_voice.phase == VoicePhase.listening)
-                        IconButton.filledTonal(
-                          tooltip: tr('voiceFinish'),
-                          onPressed: _voice.finishListening,
-                          icon: const Icon(Icons.mic_off),
-                        )
-                      else if (_voice.phase == VoicePhase.speaking)
-                        IconButton(
-                          tooltip: tr('voiceStopSpeech'),
-                          onPressed: _voice.cancel,
-                          icon: const Icon(Icons.volume_off),
-                        )
-                      else
-                        IconButton(
-                          tooltip: tr('voiceStart'),
-                          onPressed: _voice.active || _busy
-                              ? null
-                              : _voice.start,
-                          icon: const Icon(Icons.mic_none),
-                        ),
-                      const SizedBox(width: 4),
-                      if (_turn != null)
-                        IconButton.filledTonal(
-                          tooltip: tr('stop'),
-                          onPressed: _stopping ? null : _stop,
-                          icon: const Icon(Icons.stop),
-                        )
-                      else
-                        IconButton.filled(
-                          tooltip: tr('send'),
-                          onPressed: _busy || _voice.recognizing
-                              ? null
-                              : () => _send(context),
-                          icon: const Icon(Icons.arrow_upward),
-                        ),
-                    ],
-                  ),
+                  const SizedBox(height: 6),
+                  _composer(context),
                 ],
               ),
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _companionHeader(BuildContext context, AvatarActivity activity) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 16, 10),
+        child: Row(
+          children: [
+            AvatarView(
+              activity: activity,
+              preferences: _avatar,
+              expression: _messages.isEmpty && activity == AvatarActivity.idle
+                  ? AvatarExpression.cheerful
+                  : AvatarExpression.neutral,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: _cloudChat ? scheme.tertiary : scheme.outline,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          tr(_cloudChat ? 'geminiActive' : 'mock'),
+                          style: text.titleSmall,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    tr(_cloudChat ? 'geminiActiveDetail' : 'mockDetail'),
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _emptyState(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: scheme.primaryContainer,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.auto_awesome,
+                size: 30,
+                color: scheme.onPrimaryContainer,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              tr('welcome'),
+              textAlign: TextAlign.center,
+              style: text.headlineSmall,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              tr('welcomeDetail'),
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 20),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final key in [
+                  'suggestPlan',
+                  'suggestTalk',
+                  'suggestLearn',
+                ])
+                  ActionChip(
+                    key: Key(key),
+                    label: Text(tr(key)),
+                    onPressed: _busy
+                        ? null
+                        : () => _message.value = TextEditingValue(
+                            text: tr(key),
+                            selection: TextSelection.collapsed(
+                              offset: tr(key).length,
+                            ),
+                          ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _composer(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(6, 4, 6, 4),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: _message,
+              // The box follows the language being typed.
+              builder: (context, value, _) => TextField(
+                key: const Key('composer'),
+                controller: _message,
+                textDirection: contentDirection(value.text),
+                minLines: 1,
+                maxLines: 5,
+                maxLength: 4000,
+                decoration: InputDecoration(
+                  hintText: tr('message'),
+                  counterText: '',
+                  filled: false,
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          if (_voice.phase == VoicePhase.listening)
+            IconButton.filledTonal(
+              tooltip: tr('voiceFinish'),
+              onPressed: _voice.finishListening,
+              icon: const Icon(Icons.mic_off),
+            )
+          else if (_voice.phase == VoicePhase.speaking)
+            IconButton(
+              tooltip: tr('voiceStopSpeech'),
+              onPressed: _voice.cancel,
+              icon: const Icon(Icons.volume_off),
+            )
+          else
+            IconButton(
+              tooltip: tr('voiceStart'),
+              onPressed: _voice.active || _busy ? null : _voice.start,
+              icon: const Icon(Icons.mic_none),
+            ),
+          const SizedBox(width: 2),
+          if (_turn != null)
+            IconButton.filledTonal(
+              tooltip: tr('stop'),
+              onPressed: _stopping ? null : _stop,
+              icon: const Icon(Icons.stop),
+            )
+          else
+            IconButton.filled(
+              tooltip: tr('send'),
+              onPressed: _busy || _voice.recognizing
+                  ? null
+                  : () => _send(context),
+              icon: const Icon(Icons.arrow_upward),
+            ),
+        ],
       ),
     );
   }
@@ -1207,22 +1472,9 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     locale: Locale(_arabic ? 'ar' : 'en'),
     supportedLocales: const [Locale('en'), Locale('ar')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: _violet,
-        brightness: Brightness.dark,
-        primary: _violet,
-        secondary: _teal,
-      ),
-      scaffoldBackgroundColor: _background,
-      inputDecorationTheme: const InputDecorationTheme(
-        filled: true,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(18)),
-        ),
-      ),
-      useMaterial3: true,
-    ),
+    theme: AvenelleTheme.light,
+    darkTheme: AvenelleTheme.dark,
+    themeMode: ThemeMode.system,
     home: Builder(
       builder: (context) => _restoring
           ? const Scaffold(body: Center(child: CircularProgressIndicator()))
