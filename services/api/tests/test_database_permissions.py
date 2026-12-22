@@ -6,6 +6,7 @@ from sqlalchemy import event, func, select, update
 
 from avenelle.database import make_engine
 from avenelle.main import app
+from avenelle.runtime_grants import grant_runtime
 from avenelle.schema import sessions
 
 
@@ -17,23 +18,7 @@ def test_api_operates_with_documented_runtime_role(
     runtime_engine = make_engine(app.state.settings.database)
     with owner_engine.begin() as connection:
         connection.exec_driver_sql(f"CREATE ROLE {role} NOLOGIN")
-        connection.exec_driver_sql(f"GRANT USAGE ON SCHEMA public TO {role}")
-        connection.exec_driver_sql(f"GRANT SELECT, INSERT ON accounts TO {role}")
-        connection.exec_driver_sql(f"GRANT UPDATE (address) ON accounts TO {role}")
-        connection.exec_driver_sql(
-            f"GRANT SELECT, INSERT, DELETE ON access_sessions TO {role}"
-        )
-        connection.exec_driver_sql(
-            f"GRANT SELECT, INSERT, UPDATE, DELETE ON auth_rate_limits TO {role}"
-        )
-        connection.exec_driver_sql(f"GRANT SELECT ON alembic_version TO {role}")
-        connection.exec_driver_sql(
-            f"GRANT SELECT, INSERT, UPDATE ON conversations, generations TO {role}"
-        )
-        connection.exec_driver_sql(f"GRANT SELECT, INSERT ON messages TO {role}")
-        connection.exec_driver_sql(
-            f"GRANT SELECT, INSERT, UPDATE, DELETE ON provider_credentials, google_billing_checks, voice_sessions, memories, memory_operations, memory_settings TO {role}"
-        )
+        grant_runtime(connection, role)
 
     @event.listens_for(runtime_engine, "connect")
     def adopt_runtime_role(dbapi_connection, _):

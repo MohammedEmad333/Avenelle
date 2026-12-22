@@ -1,0 +1,86 @@
+# Avenelle on the Oracle server: the API and its own PostgreSQL.
+# Runbook: docs/operations/oracle-deployment.md
+name: avenelle
+
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: avenelle_admin
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_admin_password
+      POSTGRES_DB: postgres
+    # TLS is required: production verifies the server certificate for "db".
+    command:
+      - postgres
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/tls/server.crt
+      - -c
+      - ssl_key_file=/tls/server.key
+    secrets: [pg_admin_password, pg_owner_password, pg_app_password]
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+      - ./secrets/tls/server.crt:/tls/server.crt:ro
+      - ./secrets/tls/server.key:/tls/server.key:ro
+    networks: [internal]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "avenelle_admin", "-d", "postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # Runs migrations as the schema owner, then grants the runtime role.
+  migrate:
+    build: ../../services/api
+    image: avenelle-api:local
+    restart: "no"
+    env_file: ./secrets/migrate.env
+    command: ["sh", "-c", "alembic upgrade head && python -m avenelle.runtime_grants avenelle_app"]
+    volumes:
+      - ./secrets/tls/ca.crt:/tls/ca.crt:ro
+    networks: [internal]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: avenelle-api:local
+    restart: unless-stopped
+    env_file: ./secrets/api.env
+    environment:
+      # Caddy reaches the published port through this network's gateway.
+      FORWARDED_ALLOW_IPS: 172.31.210.1
+    volumes:
+      - ./secrets/tls/ca.crt:/tls/ca.crt:ro
+      - ./secrets/keys:/keys:ro
+    ports:
+      - "127.0.0.1:8210:8000"
+    networks: [internal, edge]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+networks:
+  # The database has no route outside this network.
+  internal:
+    internal: true
+  # Published port and outbound HTTPS to Gemini and Groq.
+  edge:
+    ipam:
+      config:
+        - subnet: 172.31.210.0/24
+          gateway: 172.31.210.1
+
+volumes:
+  db-data:
+
+secrets:
+  pg_admin_password:
+    file: ./secrets/pg_admin_password
+  pg_owner_password:
+    file: ./secrets/pg_owner_password
+  pg_app_password:
+    file: ./secrets/pg_app_password
