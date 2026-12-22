@@ -52,7 +52,7 @@ services:
     env_file: ./secrets/api.env
     environment:
       # Caddy reaches the published port through this network's gateway.
-      FORWARDED_ALLOW_IPS: 172.31.210.1
+      FORWARDED_ALLOW_IPS: ${AVENELLE_EDGE_GATEWAY:-172.31.210.1}
     volumes:
       - ./secrets/tls/ca.crt:/tls/ca.crt:ro
       - ./secrets/keys:/keys:ro
@@ -67,12 +67,14 @@ networks:
   # The database has no route outside this network.
   internal:
     internal: true
-  # Published port and outbound HTTPS to Gemini and Groq.
+  # Published port and outbound HTTPS to Gemini and Groq. Set
+  # AVENELLE_EDGE_SUBNET and AVENELLE_EDGE_GATEWAY in deploy/oracle/.env when
+  # the default overlaps another network on the host.
   edge:
     ipam:
       config:
-        - subnet: 172.31.210.0/24
-          gateway: 172.31.210.1
+        - subnet: ${AVENELLE_EDGE_SUBNET:-172.31.210.0/24}
+          gateway: ${AVENELLE_EDGE_GATEWAY:-172.31.210.1}
 
 volumes:
   db-data:
