@@ -139,13 +139,13 @@ class _ProviderSettingsState extends State<ProviderSettings>
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Divider(),
       Text(
-        tr('providerHeading'),
-        style: Theme.of(context).textTheme.titleMedium,
+        tr('providerPrivacy'),
+        style: Theme.of(context).textTheme.bodySmall
+            ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
-      const SizedBox(height: 8),
-      Text(tr('providerPrivacy')),
+      // Room for the floating label of the field below.
+      const SizedBox(height: 16),
       FutureBuilder<List<ProviderStatus>>(
         future: _providers,
         builder: (context, snapshot) {
