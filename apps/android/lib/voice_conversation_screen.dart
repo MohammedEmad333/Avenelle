@@ -16,12 +16,16 @@ class VoiceConversationScreen extends StatelessWidget {
     required this.arabic,
     required this.onSignOut,
     this.avatar = const AvatarPreferences(),
+    this.cloud = false,
   });
 
   final VoiceDialogue dialogue;
   final bool arabic;
   final AvatarPreferences avatar;
   final VoidCallback onSignOut;
+
+  /// Whether transcripts go to a cloud model instead of the mock provider.
+  final bool cloud;
 
   String tr(String key) => label(key, arabic);
 
@@ -83,7 +87,10 @@ class VoiceConversationScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('dialogueProcessing'), textAlign: TextAlign.center),
+              Text(
+                tr(cloud ? 'dialogueProcessingCloud' : 'dialogueProcessing'),
+                textAlign: TextAlign.center,
+              ),
               const SizedBox(height: 26),
               Center(
                 // A soft warm glow behind Avenelle.

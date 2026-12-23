@@ -59,6 +59,9 @@ class TestProviderStatusApi implements ProviderStatusApi {
   String? backupModel;
 
   @override
+  bool shareMemoryWithCloud = false;
+
+  @override
   Future<Uri> startBillingCheck() async {
     if (failStart) throw const ApiFailure('server');
     return Uri.parse('https://accounts.google.com/o/oauth2/v2/auth?state=s');
@@ -188,13 +191,29 @@ void main() {
     await show(tester, api);
     expect(find.textContaining('sent to Google'), findsOneWidget);
     expect(api.cloudModel, isNull);
-    await tester.tap(find.byType(SwitchListTile));
+    final use = find.widgetWithText(
+      SwitchListTile,
+      'Use Gemini for chat and voice',
+    );
+    final share = find.widgetWithText(
+      SwitchListTile,
+      'Share saved memories with Gemini',
+    );
+    expect(share, findsNothing, reason: 'memory sharing follows Gemini');
+    await tester.tap(use);
     await tester.pumpAndSettle();
     expect(api.cloudModel, 'gemini-3.1-flash-lite');
     expect(find.text('gemini-3.1-flash-lite'), findsOneWidget);
-    await tester.tap(find.byType(SwitchListTile));
+    expect(api.shareMemoryWithCloud, isFalse, reason: 'off by default');
+    await tester.ensureVisible(share);
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    expect(api.shareMemoryWithCloud, isTrue);
+    await tester.ensureVisible(use);
+    await tester.tap(use);
     await tester.pumpAndSettle();
     expect(api.cloudModel, isNull);
+    expect(share, findsNothing);
   });
 
   testWidgets('the key dialog sends the billing attestation only when ticked', (
@@ -231,7 +250,8 @@ void main() {
       ..cloudModel = 'gemini-3.1-flash-lite';
     await show(tester, api);
     expect(api.cloudModel, 'gemini-3.1-flash-lite');
-    await tester.tap(find.text('Remove key'));
+    await tester.ensureVisible(find.text('Remove key').first);
+    await tester.tap(find.text('Remove key').first);
     await tester.pumpAndSettle();
     expect(api.removed, ['gemini']);
     expect(api.cloudModel, isNull);
@@ -335,7 +355,7 @@ void main() {
 
     final useGemini = find.widgetWithText(
       SwitchListTile,
-      'Use Gemini for typed chat',
+      'Use Gemini for chat and voice',
     );
     await tester.ensureVisible(useGemini);
     await tester.tap(useGemini);

@@ -141,6 +141,11 @@ abstract interface class ProviderStatusApi {
   /// or null for no backup. It is only sent with a cloud model.
   String? get backupModel;
   set backupModel(String? model);
+
+  /// Whether relevant saved memories go to the cloud model with a message.
+  /// Off by default; it applies only while a cloud model is chosen.
+  bool get shareMemoryWithCloud;
+  set shareMemoryWithCloud(bool allowed);
 }
 
 class ProviderStatus {
@@ -249,6 +254,7 @@ class HttpChatApi
   bool _memoryConsent = false;
   String? _cloudModel;
   String? _backupModel;
+  bool _shareMemory = false;
   final Map<String, HttpClient> _streams = {};
   static const _networkTimeout = Duration(seconds: 10);
 
@@ -440,6 +446,15 @@ class HttpChatApi
   }
 
   @override
+  bool get shareMemoryWithCloud => _shareMemory;
+
+  @override
+  set shareMemoryWithCloud(bool allowed) {
+    _shareMemory = _token != null && allowed;
+    unawaited(_remember());
+  }
+
+  @override
   String? get cloudModel => _cloudModel;
 
   @override
@@ -525,6 +540,7 @@ class HttpChatApi
       _memoryConsent = false;
       _cloudModel = null;
       _backupModel = null;
+      _shareMemory = false;
       _token = session['access_token'] as String;
       _refresh = session['refresh_token'] as String?;
       await _remember();
@@ -557,6 +573,7 @@ class HttpChatApi
       if (_epoch != epoch) return false;
       _cloudModel = saved['cloud_model'] as String?;
       _backupModel = saved['backup_model'] as String?;
+      _shareMemory = saved['share_memory'] == true;
       await _remember();
       return true;
     }
@@ -610,6 +627,7 @@ class HttpChatApi
           'refresh_token': refresh,
           'cloud_model': _cloudModel,
           'backup_model': _backupModel,
+          'share_memory': _shareMemory,
         }),
       );
     } on Object {
@@ -637,6 +655,7 @@ class HttpChatApi
       _memoryConsent = false;
       _cloudModel = null;
       _backupModel = null;
+      _shareMemory = false;
       for (final client in _streams.values) {
         client.close(force: true);
       }
@@ -746,13 +765,14 @@ class HttpChatApi
           'id': id,
           'message': text,
           'tone': tone,
-          // Voice turns and memory stay on the mock provider.
-          ...switch ((lease, _cloudModel)) {
-            (null, final String model) => {
+          // Typed and voice turns use the chosen cloud model. Saved
+          // memories go with them only after their own consent.
+          ...switch (_cloudModel) {
+            final String model => {
               'model': model,
               'target': 'cloud',
               'allow_cloud': true,
-              'allow_memory': false,
+              'allow_memory': _memoryConsent && _shareMemory,
               'backup_model': ?_backupModel,
             },
             _ => {

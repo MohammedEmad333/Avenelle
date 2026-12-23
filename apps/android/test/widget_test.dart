@@ -105,6 +105,9 @@ class CloudChatApi extends TestChatApi implements ProviderStatusApi {
   String? backupModel;
 
   @override
+  bool shareMemoryWithCloud = false;
+
+  @override
   Future<List<ProviderStatus>> providers() async => [];
 
   @override

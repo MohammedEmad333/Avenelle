@@ -82,10 +82,12 @@ void main() {
   Map<String, dynamic> lastGeneration() =>
       requests.lastWhere((r) => r.$2.endsWith('/generations')).$3!;
 
-  test('typed chat uses the chosen cloud model without memory', () async {
+  test('chat and voice use the chosen cloud model; memory needs consent', () async {
     final api = HttpChatApi(Uri.parse('http://127.0.0.1:${server.port}'));
     api.cloudModel = 'gemini-3.1-flash-lite';
+    api.shareMemoryWithCloud = true;
     expect(api.cloudModel, isNull, reason: 'signed-out clients stay on mock');
+    expect(api.shareMemoryWithCloud, isFalse);
 
     await api.authenticate('a@example.com', 'x' * 16, register: false);
     api.setMemoryConsent('owner', true);
@@ -108,9 +110,18 @@ void main() {
     await api
         .voiceTurn('chat', 'lease', 'id-3', 'hello', 'balanced')
         .drain<void>();
-    expect(lastGeneration(), containsPair('target', 'mock'));
+    expect(lastGeneration(), containsPair('target', 'cloud'));
+    expect(lastGeneration(), containsPair('allow_cloud', true));
     expect(lastGeneration(), containsPair('voice_session', 'lease'));
-    expect(lastGeneration().containsKey('allow_cloud'), isFalse);
+    expect(lastGeneration(), containsPair('allow_memory', false));
+
+    // Memory goes to the cloud only with both memory and cloud-sharing consent.
+    api.shareMemoryWithCloud = true;
+    await api.generate('chat', 'id-4', 'hello', 'balanced').drain<void>();
+    expect(lastGeneration(), containsPair('allow_memory', true));
+    api.setMemoryConsent('owner', false);
+    await api.generate('chat', 'id-5', 'hello', 'balanced').drain<void>();
+    expect(lastGeneration(), containsPair('allow_memory', false));
 
     await api.saveCredential('gemini', 'synthetic-key', freeTierAttested: true);
     expect(requests.last.$1, 'PUT');
@@ -126,6 +137,7 @@ void main() {
     api.cloudModel = 'gemini-3.1-flash-lite';
     await api.logout();
     expect(api.cloudModel, isNull);
+    expect(api.shareMemoryWithCloud, isFalse);
   });
 
   test('billing checks only open Google sign-in', () async {

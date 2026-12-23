@@ -1143,6 +1143,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
           dialogue: dialogue,
           avatar: _avatar,
           arabic: _arabic,
+          cloud: _cloudChat,
           onSignOut: () => unawaited(_signOut()),
         ),
       ),

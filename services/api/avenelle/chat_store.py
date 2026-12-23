@@ -192,7 +192,7 @@ def reserve(
             retry_message = latest_message.id
         prompt = [PromptMessage("user", message)]
         remaining = capability.max_context_chars - len(message)
-        if capability.target == "mock":
+        if capability.target in {"mock", "cloud"}:
             memory = retrieve(
                 connection, memory_vault, turn.owner, turn.conversation, message, now
             )
