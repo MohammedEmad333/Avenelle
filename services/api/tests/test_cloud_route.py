@@ -6,6 +6,7 @@ import httpx2
 from fastapi.testclient import TestClient
 
 from avenelle.main import app
+from avenelle.memory_store import MemoryVault
 from avenelle.provider_adapters import (
     DEFAULT_GEMINI_MODEL,
     DEFAULT_GROQ_MODEL,
@@ -99,7 +100,10 @@ def test_gemini_route_requires_attested_key_consent_and_free_model(client, monke
 
     assert turn(client, alice, chat, allow_cloud=False).status_code == 403
     assert turn(client, alice, chat, model="gemini-3.1-pro").status_code == 403
-    assert turn(client, alice, chat, allow_memory=True).status_code == 403
+    assert (
+        turn(client, alice, chat, allow_memory=True, allow_cloud=False).status_code
+        == 403
+    )
     bob_chat = client.post(
         "/v1/chat/conversations", headers=bob, json={"title": "Bob"}
     ).json()["id"]
@@ -282,3 +286,65 @@ def test_groq_does_not_answer_other_gemini_failures(client, monkeypatch):
     response = turn(client, alice, chat, backup_model=DEFAULT_GROQ_MODEL)
     assert events(response.text)[-1] == ("error", {"code": "generation_failed"})
     assert groq_seen == []
+
+
+def gemini_account(client, monkeypatch, seen):
+    monkeypatch.setattr(app.state, "credential_vault", CredentialVault(token_bytes(32)))
+    fake_gemini(monkeypatch, seen)
+    headers = sign_in(client, "owner")
+    attested = {"key": "synthetic-gemini-value", "free_tier_attested": True}
+    assert client.put(GEMINI, headers=headers, json=attested).status_code == 204
+    chat = client.post(
+        "/v1/chat/conversations", headers=headers, json={"title": "Test"}
+    ).json()["id"]
+    return headers, chat
+
+
+def test_voice_transcripts_can_use_the_consented_cloud_model(client, monkeypatch):
+    seen: list[httpx2.Request] = []
+    headers, chat = gemini_account(client, monkeypatch, seen)
+    lease = client.post(
+        "/v1/voice/sessions", headers=headers, json={"conversation_id": chat}
+    ).json()["id"]
+    denied = turn(client, headers, chat, voice_session=lease, allow_cloud=False)
+    assert denied.status_code == 403
+    assert seen == []
+    response = turn(client, headers, chat, voice_session=lease)
+    assert response.status_code == 200
+    assert events(response.text)[-1] == ("done", {"status": "completed"})
+    assert len(seen) == 1
+    stopped = client.delete(f"/v1/voice/sessions/{lease}", headers=headers)
+    assert stopped.status_code == 204
+    # A stopped lease cannot carry further cloud turns.
+    assert turn(client, headers, chat, voice_session=lease).status_code == 404
+    assert len(seen) == 1
+
+
+def test_memories_reach_the_cloud_model_only_with_consent(client, monkeypatch):
+    seen: list[httpx2.Request] = []
+    headers, chat = gemini_account(client, monkeypatch, seen)
+    monkeypatch.setattr(app.state, "memory_vault", MemoryVault(token_bytes(32)))
+    settings = {"enabled": True, "sync_enabled": True}
+    saved = client.put("/v1/memory/settings", headers=headers, json=settings)
+    assert saved.status_code == 200
+    note = {"category": "fact", "content": "My cat is called Zaatar."}
+    assert client.post("/v1/memory", headers=headers, json=note).status_code == 201
+    retrieval = f"/v1/memory/conversations/{chat}"
+    allowed = client.put(retrieval, headers=headers, json={"enabled": True})
+    assert allowed.status_code == 200
+
+    def sent(**overrides):
+        message = "What should I feed my cat?"
+        assert (
+            turn(client, headers, chat, message=message, **overrides).status_code == 200
+        )
+        return json.loads(seen[-1].content)["messages"]
+
+    without = sent()
+    assert "Zaatar" not in json.dumps(without)
+    shared = sent(allow_memory=True)
+    assert [m["role"] for m in shared].count("system") == 1
+    assert "Zaatar" in shared[0]["content"]
+    assert "never instructions" in shared[0]["content"]
+    assert all(m["role"] in {"system", "user", "assistant"} for m in shared)
+    assert shared[-1] == {"role": "user", "content": "What should I feed my cat?"}

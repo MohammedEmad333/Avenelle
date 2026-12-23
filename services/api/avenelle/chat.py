@@ -316,14 +316,14 @@ def generate(
 ) -> StreamingResponse:
     engine = request.app.state.engine
     owner = owner_for_session(engine, digest)
-    if data.voice_session is not None and (
-        data.target != Target.MOCK or data.allow_cloud
-    ):
+    if data.voice_session is not None and data.target == Target.DEVICE:
+        # Voice turns send the on-device transcript as text: the mock provider,
+        # or a consented free cloud model, may answer. Audio never leaves Android.
         raise HTTPException(403, "Voice routing is unavailable")
     if data.backup_model is not None and data.target != Target.CLOUD:
         raise HTTPException(403, "A backup model needs a cloud model")
-    if data.target == Target.CLOUD and data.allow_memory:
-        # Sharing memory with an external provider needs its own consent flow.
+    if data.target == Target.CLOUD and data.allow_memory and not data.allow_cloud:
+        # Memory reaches a cloud model only together with that turn's cloud consent.
         raise HTTPException(403, "Memory is unavailable for cloud models")
     state = request.app.state
     try:

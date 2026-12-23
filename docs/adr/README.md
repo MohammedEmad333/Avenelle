@@ -19,6 +19,7 @@ Accepted decisions are historical records. Do not silently rewrite an accepted d
 | [0011](0011-google-oauth-billing-verification.md) | Google OAuth billing verification for Gemini keys | Proposed |
 | [0012](0012-groq-backup-provider.md) | Opt-in Groq backup when Gemini is busy | Proposed |
 | [0013](0013-remembered-devices.md) | Remembered devices with rotating refresh tokens | Proposed |
+| [0014](0014-cloud-voice-and-memory.md) | Voice transcripts and saved memories on the consented cloud model | Proposed |
 
 ## Status definitions
 

@@ -50,4 +50,4 @@ Voice-conversation turns accept only the mock text target. The PCM transport bou
 
 ## Memory context
 
-Bounded approved synced memories may augment the mock provider's context in an opted-in conversation. Device-only records and unapproved proposals remain outside provider requests. Enabling a future external route requires separate agreement on memory sharing. See [memory architecture](memory.md).
+Bounded approved synced memories may augment the model's context in an opted-in conversation: the mock provider's, or a cloud model's when the owner has also turned on **Share saved memories with Gemini** ([ADR 0014](../adr/0014-cloud-voice-and-memory.md)). For cloud models they are appended to the system prompt as data. Device-only records and unapproved proposals remain outside provider requests. Voice transcripts use the chosen cloud model like typed turns. See [memory architecture](memory.md).

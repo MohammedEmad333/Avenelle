@@ -32,8 +32,8 @@ const _translations = <String, (String, String)>{
   ),
   'geminiActive': ('Google Gemini active', 'Google Gemini نشط'),
   'geminiActiveDetail': (
-    'Avenelle is an AI assistant. Typed replies come from Google Gemini; voice and memory stay on the mock provider.',
-    'أفينيل مساعدة بالذكاء الاصطناعي. الردود المكتوبة من Google Gemini، والصوت والذاكرة يبقيان على المزوّد التجريبي.',
+    'Avenelle is an AI assistant. Typed and spoken replies come from Google Gemini.',
+    'أفينيل مساعدة بالذكاء الاصطناعي. الردود المكتوبة والصوتية من Google Gemini.',
   ),
   'mockDetail': (
     'Avenelle is an AI assistant. This demo generates simulated replies.',
@@ -144,12 +144,20 @@ const _translations = <String, (String, String)>{
     'أضف مفتاحًا من مشروع Google بلا فوترة لاستخدام Gemini.',
   ),
   'geminiUse': (
-    'Use Gemini for typed chat',
-    'استخدام Gemini للمحادثة الكتابية',
+    'Use Gemini for chat and voice',
+    'استخدام Gemini للمحادثة الكتابية والصوتية',
   ),
   'geminiDisclosure': (
-    'Your chat text is sent to Google. Google may use free-tier content to improve its products. Memory and voice conversations stay on the mock provider.',
-    'يُرسل نص محادثتك إلى Google، وقد تستخدم Google محتوى الاستخدام المجاني لتحسين منتجاتها. تبقى الذاكرة والمحادثات الصوتية على المزوّد التجريبي.',
+    'Your chat text, including what you say in voice conversations, is sent to Google. Your recordings stay on this device. Google may use free-tier content to improve its products.',
+    'يُرسل نص محادثتك، بما فيه ما تقوله في المحادثات الصوتية، إلى Google، وتبقى تسجيلاتك على هذا الجهاز. قد تستخدم Google محتوى الاستخدام المجاني لتحسين منتجاتها.',
+  ),
+  'cloudMemoryUse': (
+    'Share saved memories with Gemini',
+    'مشاركة الذكريات المحفوظة مع Gemini',
+  ),
+  'cloudMemoryDisclosure': (
+    'Saved memories that match your message are sent with it to Google, and to Groq when it answers instead, so replies can use them. Memory and memory for this conversation must also be on.',
+    'تُرسل الذكريات المحفوظة المرتبطة برسالتك معها إلى Google، وإلى Groq عندما يرد بدلًا منها، لتستفيد منها الردود. يجب أن تكون الذاكرة وذاكرة هذه المحادثة مفعّلتين أيضًا.',
   ),
   'groqReady': (
     'Free plan ready. You confirmed this key has no billing.',
@@ -306,6 +314,10 @@ const _translations = <String, (String, String)>{
   'dialogueProcessing': (
     'Speech stays on this device. Text is sent automatically to the Avenelle server using the mock provider. Listening and speaking take turns.',
     'تتم معالجة الصوت على هذا الجهاز. يُرسل النص تلقائيًا إلى خادم أفينيل عبر المزوّد التجريبي. الاستماع والرد الصوتي بالتناوب.',
+  ),
+  'dialogueProcessingCloud': (
+    'Speech is recognised on this device. The text is sent automatically to Google Gemini for a reply. Listening and speaking take turns.',
+    'يتم التعرّف على الكلام على هذا الجهاز، ثم يُرسل النص تلقائيًا إلى Google Gemini للرد. الاستماع والرد الصوتي بالتناوب.',
   ),
   'dialogueReady': ('Ready to start', 'جاهز للبدء'),
   'dialogueConnecting': ('Opening session…', 'جارٍ فتح الجلسة…'),

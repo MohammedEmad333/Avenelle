@@ -271,6 +271,17 @@ class _ProviderSettingsState extends State<ProviderSettings>
                     () => widget.api.cloudModel = value ? model : null,
                   ),
           ),
+        if (enabled && widget.api.cloudModel == model)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: Text(tr('cloudMemoryUse')),
+            subtitle: Text(tr('cloudMemoryDisclosure')),
+            value: widget.api.shareMemoryWithCloud,
+            onChanged: _busy
+                ? null
+                : (value) =>
+                      setState(() => widget.api.shareMemoryWithCloud = value),
+          ),
         Wrap(
           spacing: 8,
           children: [
