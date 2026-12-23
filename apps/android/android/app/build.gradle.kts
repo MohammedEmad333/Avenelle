@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
@@ -12,6 +14,44 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    // Release builds are signed with the key named in a properties file kept
+    // outside the repository (storeFile, storePassword, keyAlias, keyPassword).
+    // Set AVENELLE_SIGNING_PROPERTIES to its path; android/key.properties is the
+    // ignored fallback. Without it a release build fails instead of falling back
+    // to the debug key.
+    val signingFile = System.getenv("AVENELLE_SIGNING_PROPERTIES")
+        ?.let { file(it) } ?: rootProject.file("key.properties")
+    val signing = Properties().apply {
+        if (signingFile.isFile) signingFile.inputStream().use { load(it) }
+    }
+    signingConfigs {
+        if (!signing.isEmpty) {
+            create("release") {
+                storeFile = file(signing.getProperty("storeFile"))
+                storePassword = signing.getProperty("storePassword")
+                keyAlias = signing.getProperty("keyAlias")
+                keyPassword = signing.getProperty("keyPassword")
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig = signingConfigs.findByName("release")
+        }
+    }
+    gradle.taskGraph.whenReady {
+        val releasing = allTasks.any {
+            it.project == project && it.name.contains("Release")
+                && (it.name.startsWith("assemble") || it.name.startsWith("bundle"))
+        }
+        if (releasing && signing.isEmpty) {
+            throw GradleException(
+                "Release signing is not configured: set AVENELLE_SIGNING_PROPERTIES " +
+                    "(see docs/operations/android-release.md)."
+            )
+        }
     }
 
     defaultConfig {
