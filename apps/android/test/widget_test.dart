@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:avenelle/chat_api.dart';
+import 'package:avenelle/device_preferences.dart';
 import 'package:avenelle/main.dart';
 import 'package:avenelle/theme.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -130,6 +132,16 @@ Future<void> enterCredentials(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+class MemoryPreferenceStore implements PreferenceStore {
+  String? data;
+
+  @override
+  Future<String?> read() async => data;
+
+  @override
+  Future<void> write(String value) async => data = value;
+}
+
 void main() {
   testWidgets('registers, signs in and opens saved conversation history', (
     tester,
@@ -197,6 +209,44 @@ void main() {
     );
   });
 
+  testWidgets('language, tone and avatar choices are remembered', (
+    tester,
+  ) async {
+    final store = MemoryPreferenceStore();
+    await tester.pumpWidget(
+      AvenelleApp(
+        api: TestChatApi(),
+        voiceServices: FakeVoice().ports,
+        preferences: store,
+      ),
+    );
+    await enterCredentials(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Settings'), findsOneWidget);
+    await tester.tap(find.text('Warm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+    // The page stays open and switches language in place.
+    expect(find.widgetWithText(AppBar, 'الإعدادات'), findsOneWidget);
+    final saved = jsonDecode(store.data!) as Map<String, dynamic>;
+    expect(saved['arabic'], isTrue);
+    expect(saved['tone'], 'warm');
+
+    // A new start, signed out, comes back in Arabic.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(
+      AvenelleApp(
+        api: TestChatApi(),
+        voiceServices: FakeVoice().ports,
+        preferences: store,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('تسجيل الدخول'), findsOneWidget);
+  });
+
   testWidgets('hides account creation when the server disables sign-up', (
     tester,
   ) async {
@@ -255,6 +305,9 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('العربية'));
+    await tester.pumpAndSettle();
+    // Settings is a page: go back to see the change.
+    await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     final translated = find.text('تسجيل الدخول');
     expect(translated, findsOneWidget);

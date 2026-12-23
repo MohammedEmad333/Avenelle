@@ -46,6 +46,9 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('العربية'));
       await tester.pumpAndSettle();
+      // Settings is a page: go back to see the change.
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('محادثة صوتية'));
       await tester.pumpAndSettle();
       final start = find.text('ابدأ الجلسة الصوتية');

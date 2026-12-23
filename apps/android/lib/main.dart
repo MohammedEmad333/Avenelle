@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'avatar/avatar_state.dart';
 import 'avatar/avatar_view.dart';
 import 'chat_api.dart';
+import 'device_preferences.dart';
 import 'actions/action_engine.dart';
 import 'actions/action_screen.dart';
 import 'memory_repository.dart';
@@ -25,6 +26,7 @@ class AvenelleApp extends StatefulWidget {
     super.key,
     this.api,
     this.voiceServices,
+    this.preferences = const AndroidPreferenceStore(),
     this.openRegistration = const bool.fromEnvironment(
       'AVENELLE_OPEN_REGISTRATION',
       defaultValue: true,
@@ -32,6 +34,9 @@ class AvenelleApp extends StatefulWidget {
   });
   final ChatApi? api;
   final VoiceServices? voiceServices;
+
+  /// Where language, tone and avatar choices are kept; null keeps nothing.
+  final PreferenceStore? preferences;
 
   /// Off for builds that talk to a server with sign-up disabled.
   final bool openRegistration;
@@ -92,9 +97,45 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     );
     _voice.addListener(_refreshVoice);
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_loadPreferences());
     if (_api is RememberedSession) {
       _restoring = true;
       unawaited(_restoreSession());
+    }
+  }
+
+  bool _preferencesChanged = false;
+
+  Future<void> _loadPreferences() async {
+    final store = widget.preferences;
+    if (store == null) return;
+    try {
+      final data = await store.read();
+      // A choice made while loading wins over the saved one.
+      if (data == null || !mounted || _preferencesChanged) return;
+      final saved = DevicePreferences.decode(data);
+      setState(() {
+        _arabic = saved.arabic;
+        _tone = saved.tone;
+        _avatar = saved.avatar;
+      });
+    } on Object {
+      // Unreadable: keep the defaults; the next change saves new ones.
+    }
+  }
+
+  Future<void> _savePreferences() async {
+    _preferencesChanged = true;
+    try {
+      await widget.preferences?.write(
+        DevicePreferences(
+          arabic: _arabic,
+          tone: _tone,
+          avatar: _avatar,
+        ).encode(),
+      );
+    } on Object {
+      // Not saved this time; the choice still applies until the app closes.
     }
   }
 
@@ -541,200 +582,189 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     _settingsOpen = true;
     _updateVoiceForeground();
     unawaited(_voice.cancel(reset: true));
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
-      ),
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, updateSheet) {
-          return SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
-                    child: Text(
-                      tr('settings'),
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
-                  SettingsSection(
-                    icon: Icons.forum_outlined,
-                    title: tr('sectionConversation'),
-                    children: [
-                      FieldLabel(tr('language')),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final (name, arabic) in [
-                            ('English', false),
-                            ('العربية', true),
-                          ])
-                            ChoiceChip(
-                              label: Text(name),
-                              selected: _arabic == arabic,
-                              onSelected: (_) {
-                                setState(() => _arabic = arabic);
-                                Navigator.pop(sheetContext);
-                              },
-                            ),
-                        ],
-                      ),
-                      if (_signedIn) ...[
-                        const SizedBox(height: 8),
-                        FieldLabel(tr('tone')),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            for (final tone in ['balanced', 'warm', 'concise'])
-                              ChoiceChip(
-                                label: Text(tr(tone)),
-                                selected: _tone == tone,
-                                onSelected: (_) {
-                                  setState(() => _tone = tone);
-                                  updateSheet(() {});
-                                },
-                              ),
-                          ],
-                        ),
-                        if (_api is AccountApi) ...[
-                          const SizedBox(height: 8),
-                          FieldLabel(tr('address')),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              for (final address in addressChoices)
-                                ChoiceChip(
-                                  label: Text(tr('address_$address')),
-                                  selected: _address == address,
-                                  onSelected: (_) => unawaited(
-                                    _chooseAddress(
-                                      address,
-                                      () => updateSheet(() {}),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            tr('addressHint'),
-                            style: Theme.of(context).textTheme.bodySmall
-                                ?.copyWith(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
-                          ),
-                        ],
-                      ],
-                    ],
-                  ),
-                  if (_signedIn) ...[
-                    SettingsSection(
-                      icon: Icons.graphic_eq,
-                      title: tr('voiceSettings'),
-                      children: [
-                        VoicePreferences(voice: _voice, arabic: _arabic),
-                      ],
-                    ),
-                    if (_api case final ProviderStatusApi providers)
-                      SettingsSection(
-                        icon: Icons.cloud_outlined,
-                        title: tr('providerHeading'),
-                        children: [
-                          ProviderSettings(api: providers, arabic: _arabic),
-                        ],
-                      ),
-                  ],
-                  SettingsSection(
-                    icon: Icons.face_retouching_natural,
-                    title: tr('avatarTitle'),
-                    children: [
-                      Center(
-                        child: AvatarView(
-                          activity: AvatarActivity.idle,
-                          preferences: _avatar,
-                          expression: AvatarExpression.cheerful,
-                        ),
-                      ),
-                      for (final (labelKey, value, change) in [
-                        (
-                          'avatarVisible',
-                          _avatar.visible,
-                          (bool value) => _avatar.withChanges(visible: value),
-                        ),
-                        (
-                          'avatarAnimate',
-                          _avatar.animate,
-                          (bool value) => _avatar.withChanges(animate: value),
-                        ),
-                        (
-                          'avatarReduced',
-                          _avatar.reducedMotion,
-                          (bool value) =>
-                              _avatar.withChanges(reducedMotion: value),
-                        ),
-                        (
-                          'avatarLarge',
-                          _avatar.large,
-                          (bool value) => _avatar.withChanges(large: value),
-                        ),
-                      ])
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(tr(labelKey)),
-                          value: value,
-                          onChanged: (enabled) {
-                            setState(() => _avatar = change(enabled));
-                            updateSheet(() {});
-                          },
-                        ),
-                    ],
-                  ),
-                  if (_signedIn)
-                    SettingsSection(
-                      icon: Icons.person_outline,
-                      title: tr('sectionAccount'),
-                      children: [
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: Theme.of(context)
-                                .colorScheme
-                                .error,
-                          ),
-                          onPressed: () {
-                            Navigator.pop(sheetContext);
-                            unawaited(_signOut());
-                          },
-                          icon: const Icon(Icons.logout),
-                          label: Text(tr('signOut')),
-                        ),
-                      ],
-                    ),
-                ],
+    Navigator.of(context)
+        .push<void>(
+          MaterialPageRoute(
+            builder: (pageContext) => StatefulBuilder(
+              builder: (context, updateSheet) => Scaffold(
+                appBar: AppBar(title: Text(tr('settings'))),
+                body: _settingsBody(context, pageContext, updateSheet),
               ),
             ),
-          );
-        },
+          ),
+        )
+        .whenComplete(() {
+          if (mounted) {
+            // Settings may have switched the chat model; refresh the banner.
+            setState(() => _settingsOpen = false);
+            _updateVoiceForeground();
+          }
+        });
+  }
+
+  Widget _settingsBody(
+    BuildContext context,
+    BuildContext pageContext,
+    StateSetter updateSheet,
+  ) {
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SettingsSection(
+              icon: Icons.forum_outlined,
+              title: tr('sectionConversation'),
+              children: [
+                FieldLabel(tr('language')),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final (name, arabic) in [
+                      ('English', false),
+                      ('العربية', true),
+                    ])
+                      ChoiceChip(
+                        label: Text(name),
+                        selected: _arabic == arabic,
+                        onSelected: (_) {
+                          setState(() => _arabic = arabic);
+                          updateSheet(() {});
+                          unawaited(_savePreferences());
+                        },
+                      ),
+                  ],
+                ),
+                if (_signedIn) ...[
+                  const SizedBox(height: 8),
+                  FieldLabel(tr('tone')),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final tone in ['balanced', 'warm', 'concise'])
+                        ChoiceChip(
+                          label: Text(tr(tone)),
+                          selected: _tone == tone,
+                          onSelected: (_) {
+                            setState(() => _tone = tone);
+                            updateSheet(() {});
+                            unawaited(_savePreferences());
+                          },
+                        ),
+                    ],
+                  ),
+                  if (_api is AccountApi) ...[
+                    const SizedBox(height: 8),
+                    FieldLabel(tr('address')),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final address in addressChoices)
+                          ChoiceChip(
+                            label: Text(tr('address_$address')),
+                            selected: _address == address,
+                            onSelected: (_) => unawaited(
+                              _chooseAddress(address, () => updateSheet(() {})),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      tr('addressHint'),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+            if (_signedIn) ...[
+              SettingsSection(
+                icon: Icons.graphic_eq,
+                title: tr('voiceSettings'),
+                children: [VoicePreferences(voice: _voice, arabic: _arabic)],
+              ),
+              if (_api case final ProviderStatusApi providers)
+                SettingsSection(
+                  icon: Icons.cloud_outlined,
+                  title: tr('providerHeading'),
+                  children: [ProviderSettings(api: providers, arabic: _arabic)],
+                ),
+            ],
+            SettingsSection(
+              icon: Icons.face_retouching_natural,
+              title: tr('avatarTitle'),
+              children: [
+                Center(
+                  child: AvatarView(
+                    activity: AvatarActivity.idle,
+                    preferences: _avatar,
+                    expression: AvatarExpression.cheerful,
+                  ),
+                ),
+                for (final (labelKey, value, change) in [
+                  (
+                    'avatarVisible',
+                    _avatar.visible,
+                    (bool value) => _avatar.withChanges(visible: value),
+                  ),
+                  (
+                    'avatarAnimate',
+                    _avatar.animate,
+                    (bool value) => _avatar.withChanges(animate: value),
+                  ),
+                  (
+                    'avatarReduced',
+                    _avatar.reducedMotion,
+                    (bool value) => _avatar.withChanges(reducedMotion: value),
+                  ),
+                  (
+                    'avatarLarge',
+                    _avatar.large,
+                    (bool value) => _avatar.withChanges(large: value),
+                  ),
+                ])
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(tr(labelKey)),
+                    value: value,
+                    onChanged: (enabled) {
+                      setState(() => _avatar = change(enabled));
+                      updateSheet(() {});
+                      unawaited(_savePreferences());
+                    },
+                  ),
+              ],
+            ),
+            if (_signedIn)
+              SettingsSection(
+                icon: Icons.person_outline,
+                title: tr('sectionAccount'),
+                children: [
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                    onPressed: () {
+                      Navigator.pop(pageContext);
+                      unawaited(_signOut());
+                    },
+                    icon: const Icon(Icons.logout),
+                    label: Text(tr('signOut')),
+                  ),
+                ],
+              ),
+          ],
+        ),
       ),
-    ).whenComplete(() {
-      if (mounted) {
-        // Settings may have switched the chat model; refresh the banner.
-        setState(() => _settingsOpen = false);
-        _updateVoiceForeground();
-      }
-    });
+    );
   }
 
   Widget _settingsButton(BuildContext context) => IconButton(

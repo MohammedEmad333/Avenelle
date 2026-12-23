@@ -48,6 +48,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('العربية'));
     await tester.pumpAndSettle();
+    // Settings is a page: go back to see the change.
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
     final microphone = find.byTooltip('تشغيل الميكروفون');
     expect(Directionality.of(tester.element(microphone)), TextDirection.rtl);
     await tester.tap(microphone);
