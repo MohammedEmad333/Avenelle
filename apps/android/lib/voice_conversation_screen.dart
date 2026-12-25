@@ -17,6 +17,7 @@ class VoiceConversationScreen extends StatelessWidget {
     required this.onSignOut,
     this.avatar = const AvatarPreferences(),
     this.cloud = false,
+    this.backup = false,
   });
 
   final VoiceDialogue dialogue;
@@ -26,6 +27,9 @@ class VoiceConversationScreen extends StatelessWidget {
 
   /// Whether transcripts go to a cloud model instead of the mock provider.
   final bool cloud;
+
+  /// Whether the backup provider may answer when the cloud model is busy.
+  final bool backup;
 
   String tr(String key) => label(key, arabic);
 
@@ -88,7 +92,11 @@ class VoiceConversationScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                tr(cloud ? 'dialogueProcessingCloud' : 'dialogueProcessing'),
+                tr(switch ((cloud, backup)) {
+                  (true, true) => 'dialogueProcessingBackup',
+                  (true, false) => 'dialogueProcessingCloud',
+                  _ => 'dialogueProcessing',
+                }),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 26),

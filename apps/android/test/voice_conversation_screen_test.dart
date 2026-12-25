@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'voice_dialogue_test.dart' show MockVoiceDialogueApi;
 import 'voice_fakes.dart';
-import 'widget_test.dart' show TestChatApi, enterCredentials;
+import 'widget_test.dart' show CloudChatApi, TestChatApi, enterCredentials;
 
 class TestConversationalChat extends TestChatApi implements VoiceDialogueApi {
   final mock = MockVoiceDialogueApi();
@@ -32,7 +32,57 @@ class TestConversationalChat extends TestChatApi implements VoiceDialogueApi {
   Future<void> closeVoice(String lease) => mock.closeVoice(lease);
 }
 
+class CloudConversationalChat extends CloudChatApi implements VoiceDialogueApi {
+  final mock = MockVoiceDialogueApi();
+
+  @override
+  Future<VoiceLease> openVoice(String conversation) =>
+      mock.openVoice(conversation);
+
+  @override
+  Stream<ChatEvent> voiceTurn(
+    String conversation,
+    String lease,
+    String id,
+    String text,
+    String tone,
+  ) => mock.voiceTurn(conversation, lease, id, text, tone);
+
+  @override
+  Future<void> abortVoiceTurn(String conversation, String id) =>
+      mock.abortVoiceTurn(conversation, id);
+
+  @override
+  Future<void> closeVoice(String lease) => mock.closeVoice(lease);
+}
+
 void main() {
+  for (final (cloud, backup, google, groq) in [
+    ('gemini-3.1-flash-lite', 'openai/gpt-oss-120b', true, true),
+    ('gemini-3.1-flash-lite', null, true, false),
+    (null, null, false, false),
+  ]) {
+    testWidgets(
+      'the voice notice names who gets the text (cloud: $cloud, backup: $backup)',
+      (tester) async {
+        final api = CloudConversationalChat()
+          ..cloudModel = cloud
+          ..backupModel = backup;
+        await tester.pumpWidget(
+          AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+        );
+        await enterCredentials(tester);
+        await tester.tap(find.byTooltip('Voice conversation'));
+        await tester.pumpAndSettle();
+        final notice = find.textContaining('Listening and speaking take turns');
+        expect(notice, findsOneWidget);
+        final text = tester.widget<Text>(notice).data!;
+        expect(text.contains('Google Gemini'), google);
+        expect(text.contains('Groq'), groq);
+      },
+    );
+  }
+
   testWidgets(
     'voice screen supports RTL and stops on background and sign-out',
     (tester) async {
