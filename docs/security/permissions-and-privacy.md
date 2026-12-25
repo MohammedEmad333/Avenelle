@@ -37,7 +37,7 @@ Android actions introduce narrowly scoped launcher discovery, notification permi
 ### Implemented Android voice flow
 
 - A visible microphone control initiates permission and capture. The UI shows microphone startup, listening, and transcription, and permits cancellation. Tab or app navigation, sign-out, and unsupported lifecycle states release audio.
-- Avenelle uses Android's on-device recognizer and filters network-required or uninstalled TTS voices. Recognition, raw audio, and local TTS requests stay out of the backend. The composer sends a transcript only after the user reviews and submits it.
+- Avenelle uses Android's on-device recognizer and filters network-required or uninstalled TTS voices. Recognition, raw audio, and local TTS requests stay out of the backend. With push-to-talk, the composer sends a transcript only after the user reviews and submits it. A voice conversation sends each final transcript automatically after the user starts the disclosed session. If a cloud model is on, the backend forwards that text to it ([ADR 0014](../adr/0014-cloud-voice-and-memory.md)).
 - The app keeps interim transcripts and voice settings in memory, and neither the app nor backend logs raw audio or interim speech text. Submitted messages follow ordinary chat storage rules.
 - The installed OS speech service and installed TTS engine are trusted platform components. Their capabilities and privacy behavior vary by vendor. The project does not enable a network fallback or paid speech provider.
 - Playback is opt-in per message or through the automatic playback setting. The assistant identifies as an AI tool. Voice interaction adds no relationship framing, dependency incentives, or engagement targets.
@@ -123,24 +123,37 @@ Production deployment and public distribution require separate owner approval.
 
 - Email ownership verification and account recovery are public registration release blockers. The API refuses registration under production configuration.
 - The API derives chat ownership from the bearer session. It authorizes history and cancellation through the owning conversation and rechecks the session and generation while streaming. The Android app stores its access credential in memory and uses HTTPS for release endpoints.
-- The mock adapter runs in Avenelle's backend without provider credentials. Cloud routing requires explicit permission and the active policy allows zero spending. The mobile client sends requests to the mock model and identifies it in the interface.
+- The mock adapter runs in Avenelle's backend without provider credentials. The mobile client uses the mock model until the user chooses a cloud model, and shows which one is active. Cloud routing requires explicit permission on each request, and the active policy allows zero spending.
 - Treat messages and model output as untrusted text. Display responses as text and omit them from request logs. The chat API provides no execution or action tools.
 - Keep one active generation per account and cap reservations at 50 per UTC day. A cancelled or failed generation still consumes its reservation. Usage counts characters, including context and any streamed partial output available at finalization. Completed replies and submitted messages remain in owned history. Partial assistant replies stay out of durable history.
 - In addition to the authentication grants, give the runtime role `SELECT, INSERT, UPDATE` on `conversations` and `generations`, and `SELECT, INSERT` on `messages`. Apply these grants after migration 0002.
 
 ## Provider credentials and cloud text
 
-The mock route and the opt-in Gemini free-tier route from [ADR 0010](../adr/0010-owner-attested-gemini-free-tier.md) are the active inference paths. Gemini receives typed chat text and conversation history only after the user stores an attested key and turns cloud chat on; Google may use free-tier content to improve its products. Memory and voice turns never reach it. Credential status omits secrets, and optional credential writes use account-owned encrypted storage. See the [provider credential policy](provider-credentials.md). Android voice remains on-device.
+Three inference paths are active: the mock provider (the default), the opt-in Gemini free tier ([ADR 0010](../adr/0010-owner-attested-gemini-free-tier.md)), and an opt-in Groq backup ([ADR 0012](../adr/0012-groq-backup-provider.md)). Nothing goes to Google or Groq until the user stores an eligible key and turns Gemini on.
+
+| Data | Gemini | Groq |
+|---|---|---|
+| Typed messages and voice transcripts | When Gemini is on | Only if the backup is also on and Gemini is busy |
+| Recent history of the same conversation, including earlier voice and mock turns | Sent with each message | Same as above |
+| Tone and form-of-address preference | Sent with each message | Same as above |
+| Saved memories | Only if **Share saved memories with Gemini** is also on: at most two relevant, approved, synced records per message | Receives the same records when it answers |
+| Device-only notes, unapproved memory proposals | Never | Never |
+| Voice recordings | Never | Never |
+
+Google may use free-tier content to improve its products. Groq's own terms apply to text it receives. The cloud, backup and memory-sharing choices are off by default. A remembered device keeps them across app restarts, and signing out clears them ([ADR 0013](../adr/0013-remembered-devices.md), [ADR 0014](../adr/0014-cloud-voice-and-memory.md)).
+
+Credential status omits secrets, and optional credential writes use account-owned encrypted storage. See the [provider credential policy](provider-credentials.md). Speech recognition and playback remain on-device.
 
 ## Conversational voice
 
-Starting the disclosed mode authorizes automatic text submission of each final utterance. Audio stays on the device. The lease is tied to the account, login and conversation, expires within five minutes and is revoked when the login is removed. Stop and backgrounding release local audio. The app pauses after a transport error. Submitted transcripts follow ordinary account-owned chat retention.
+Starting the disclosed mode authorizes automatic text submission of each final utterance. Audio stays on the device. The transcript goes to the Avenelle backend and, when Gemini is on, to the cloud model under the rules above. The lease is tied to the account, login and conversation, expires within five minutes and is revoked when the login is removed. Stop and backgrounding release local audio. The app pauses after a transport error. Submitted transcripts follow ordinary account-owned chat retention.
 
 Migration 0004 requires the runtime role to have `SELECT, INSERT, UPDATE, DELETE` on `voice_sessions`. The table holds identifiers and expiry metadata. Future audio transmission needs a separate audio capability grant, price validation and privacy approval.
 
 ## Memory controls
 
-Device and cloud memory have distinct opt-in settings. Android device-only notes never enter the cloud outbox or a model prompt. The backend applies account ownership, retention, and per-conversation controls before populating a mock context. See the [memory and retention policy](memory-and-data-retention.md).
+Device and cloud memory have distinct opt-in settings. Android device-only notes never enter the cloud outbox or a model prompt. The backend applies account ownership, retention, and per-conversation controls before adding memories to a model's context. Sync alone does not share memories with a cloud model: that needs the separate **Share saved memories with Gemini** choice ([ADR 0014](../adr/0014-cloud-voice-and-memory.md)). See the [memory and retention policy](memory-and-data-retention.md).
 
 ## Animated avatar
 

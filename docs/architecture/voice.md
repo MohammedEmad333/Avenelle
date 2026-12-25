@@ -31,7 +31,7 @@ A future bidirectional transport can supply new recognition, synthesis, and capa
 
 ## Voice and cloud text
 
-On-device recognition and synthesis retain their own capability checks. The composer submits reviewed text through the chat API. This milestone keeps the text backend mock-only. See [provider architecture](providers.md) for cloud privacy and eligibility controls.
+On-device recognition and synthesis retain their own capability checks. The composer submits reviewed text through the chat API. The backend answers with the mock provider by default, or with the cloud model the user has turned on. Voice transcripts then reach that model like typed messages, and audio never does ([ADR 0014](../adr/0014-cloud-voice-and-memory.md)). See [provider architecture](providers.md) for cloud privacy and eligibility controls.
 
 ## Conversational sessions
 
@@ -45,7 +45,7 @@ Official references checked on 2026-12-09. Microphone behavior, latency, English
 |---|---|---|
 | Audio and timing | Android recognition, Avenelle text SSE, installed Android TTS, in sequence. Tap Interrupt to cancel. | Bidirectional sessions can support speech interruption with VAD, echo processing, playback truncation and flow control. |
 | Requirements | Compatible Android recognizer and installed Arabic or English models and voices. Quality varies with the engine and dialect. | Mic and playback, network stability, appropriate provider language coverage, and tested echo and focus behavior. |
-| Data and cost | Only transcript text leaves the device. Avenelle uses its mock text provider and existing quotas. | A provider may receive raw audio or audio tokens and derived transcripts. Audio price, regional eligibility, retention, provider authorization and consent require independent verification. |
+| Data and cost | Only transcript text leaves the device. The mock provider answers by default; a cloud model the user has turned on receives the transcript. Existing quotas apply. | A provider may receive raw audio or audio tokens and derived transcripts. Audio price, regional eligibility, retention, provider authorization and consent require independent verification. |
 
 - **Gemini Live** offers stateful native audio and voice activity detection. Check the specific Live model, modality and account conditions in its own pricing rows. [Live API](https://ai.google.dev/gemini-api/docs/live) · [Pricing](https://ai.google.dev/gemini-api/docs/pricing)
 - **OpenAI Realtime** offers WebRTC and WebSocket transports, with model-specific audio pricing and turn detection. Browser and mobile media are candidates for WebRTC. [WebRTC](https://developers.openai.com/api/docs/guides/realtime-webrtc) · [VAD](https://developers.openai.com/api/docs/guides/realtime-vad) · [Pricing](https://openai.com/api/pricing/)
