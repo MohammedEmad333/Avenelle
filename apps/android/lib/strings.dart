@@ -319,6 +319,10 @@ const _translations = <String, (String, String)>{
     'Speech is recognised on this device. The text is sent automatically to Google Gemini for a reply. Listening and speaking take turns.',
     'يتم التعرّف على الكلام على هذا الجهاز، ثم يُرسل النص تلقائيًا إلى Google Gemini للرد. الاستماع والرد الصوتي بالتناوب.',
   ),
+  'dialogueProcessingBackup': (
+    'Speech is recognised on this device. The text is sent automatically to Google Gemini for a reply, or to Groq when Gemini is busy. Listening and speaking take turns.',
+    'يتم التعرّف على الكلام على هذا الجهاز، ثم يُرسل النص تلقائيًا إلى Google Gemini للرد، أو إلى Groq عندما يكون Gemini مشغولًا. الاستماع والرد الصوتي بالتناوب.',
+  ),
   'dialogueReady': ('Ready to start', 'جاهز للبدء'),
   'dialogueConnecting': ('Opening session…', 'جارٍ فتح الجلسة…'),
   'dialoguePaused': ('Paused', 'متوقف مؤقتًا'),

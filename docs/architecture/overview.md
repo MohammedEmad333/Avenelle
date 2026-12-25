@@ -66,7 +66,7 @@ Registration stores an Argon2id password hash. Login creates an opaque access to
 
 The chat API authenticates every request and scopes conversations, messages, cancellations, and usage to the account resolved from the session. It persists each submitted user message and stores the assistant message atomically when generation completes. History offers a cursor by message ID. The API supplies the adapter with up to 20 messages and a 12,000-character context budget for the mock model.
 
-The model capability registry associates each adapter with an execution target, a text streaming capability, context and response limits, and a maximum cost. Cloud permission and the zero-spending policy are evaluated before inference. Avenelle registers the local mock adapter for this milestone. The cloud and device routing contract is defined for a future integration. See [ADR 0003](../adr/0003-provider-streaming-architecture.md).
+The model capability registry associates each adapter with an execution target, a text streaming capability, context and response limits, and a maximum cost. Cloud permission and the zero-spending policy are evaluated before inference. The mock adapter is the default, and opt-in free cloud models are resolved per request ([ADR 0010](../adr/0010-owner-attested-gemini-free-tier.md)). Device routing is defined for a future integration. See [ADR 0003](../adr/0003-provider-streaming-architecture.md).
 
 The Android client opens a POST response streamed as SSE and can cancel through a separate authenticated request. It displays assistant output as plain text. It keeps the short-lived access credential in memory and prompts for sign-in when it expires.
 
@@ -274,7 +274,7 @@ No production infrastructure, paid service, or external billing is enabled by th
 
 ## Cloud text providers
 
-The API registers the mock provider by default. Direct Gemini and OpenRouter text adapters, credential storage and provider status prepare the next milestone. Review [provider routing and eligibility](providers.md) and [ADR 0005](../adr/0005-provider-eligibility-and-credentials.md).
+The API registers the mock provider by default. Gemini's free tier and a Groq backup are opt-in; the OpenRouter adapter is disabled. Review [provider routing and eligibility](providers.md) and [ADR 0005](../adr/0005-provider-eligibility-and-credentials.md).
 
 ## Conversational voice
 

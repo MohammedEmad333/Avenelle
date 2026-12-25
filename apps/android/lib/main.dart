@@ -66,6 +66,11 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     ProviderStatusApi(:final cloudModel?) => cloudModel.isNotEmpty,
     _ => false,
   };
+
+  bool get _cloudBackup => switch (_api) {
+    ProviderStatusApi(:final backupModel?) => backupModel.isNotEmpty,
+    _ => false,
+  };
   bool _signedIn = false;
   bool _restoring = false;
   bool _register = false;
@@ -1144,6 +1149,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
           avatar: _avatar,
           arabic: _arabic,
           cloud: _cloudChat,
+          backup: _cloudBackup,
           onSignOut: () => unawaited(_signOut()),
         ),
       ),

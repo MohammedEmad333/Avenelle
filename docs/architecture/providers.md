@@ -46,7 +46,7 @@ The repository tree did not declare a source license. Avenelle independently imp
 
 ## Native voice eligibility
 
-Voice-conversation turns accept only the mock text target. The PCM transport boundary has an in-memory mock. Google Gemini Live, OpenAI Realtime and other audio providers require separate proof for audio pricing, eligibility, retention and credentials, even when a text route qualifies. See the [dated voice comparison](voice.md#mode-comparison) and [ADR 0006](../adr/0006-realtime-voice-sessions.md).
+Voice-conversation turns accept the mock target or, with `allow_cloud`, the same free cloud text models as typed turns ([ADR 0014](../adr/0014-cloud-voice-and-memory.md)). The `device` target is refused. No provider receives audio. The PCM transport boundary has an in-memory mock. Google Gemini Live, OpenAI Realtime and other audio providers require separate proof for audio pricing, eligibility, retention and credentials, even when a text route qualifies. See the [dated voice comparison](voice.md#mode-comparison) and [ADR 0006](../adr/0006-realtime-voice-sessions.md).
 
 ## Memory context
 
