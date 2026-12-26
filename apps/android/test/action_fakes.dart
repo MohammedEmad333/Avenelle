@@ -24,6 +24,7 @@ class TestDevice implements DeviceActions {
   final rows = <String, ActionData>{};
   Map<String, String> apps = {'com.video/.Main': 'YouTube'};
   bool notifications = true;
+  bool exact = true;
   int inactive = 0;
   String? failure;
 
@@ -43,7 +44,12 @@ class TestDevice implements DeviceActions {
     final key = '${args['owner']}.${args['id']}';
     switch (operation) {
       case 'reminders.set':
-        rows[key] = {'id': args['id'], 'at': args['at'], 'status': 'pending'};
+        rows[key] = {
+          'id': args['id'],
+          'at': args['at'],
+          'label': args['label'],
+          'status': 'pending',
+        };
         return 'scheduled';
       case 'reminders.cancel':
         if (!rows.containsKey(key)) {
@@ -56,6 +62,8 @@ class TestDevice implements DeviceActions {
           for (final row in rows.entries)
             if (row.key.startsWith('${args['owner']}.')) row.value,
         ];
+      case 'reminders.exact':
+        return exact;
       case 'apps.list':
         return apps;
       default:

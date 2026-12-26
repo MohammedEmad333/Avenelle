@@ -84,6 +84,29 @@ void main() {
     expect(find.text('Undo'), findsOneWidget);
   });
 
+  testWidgets('offers exact timing only while Android withholds it', (
+    tester,
+  ) async {
+    device.exact = false;
+    await start(tester);
+    await say(tester, 'Remind me in 10 minutes to stretch');
+    expect(find.textContaining('a few minutes late'), findsOneWidget);
+    await tester.tap(find.text('Allow exact time'));
+    await tester.pumpAndSettle();
+    expect(device.calls.last, 'reminders.allowExact');
+
+    device.exact = true;
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      tester.binding.handleAppLifecycleStateChanged(state);
+    }
+    await tester.pumpAndSettle();
+    expect(find.textContaining('a few minutes late'), findsNothing);
+    expect(find.text('Undo'), findsOneWidget);
+  });
+
   testWidgets('says that reminders cannot repeat', (tester) async {
     await start(tester);
     await say(tester, 'Remind me every day at 8 am to take my medicine');

@@ -23,8 +23,10 @@ Avenelle can set reminders, keep notes, and open apps and websites. The user typ
 
 ## Storage and delivery
 
-Notes and reminder titles are kept in one encrypted snapshot per account, using the action store's own Android Keystore key. The native scheduler keeps only the account ID, reminder ID, time, locale and status, and uses an immutable PendingIntent for each reminder. It drops the oldest finished rows when its 150-row limit is reached. The notification itself is generic, and the title is visible only inside the app.
+Notes and reminder titles are kept in one encrypted snapshot per account, using the action store's own Android Keystore key. The native scheduler keeps the account ID, reminder ID, time, locale and status in the app's private storage, and uses an immutable PendingIntent for each reminder. It also keeps the title until the reminder is shown or cancelled, because the notification must work while the app is closed. It drops the oldest finished rows when its 150-row limit is reached.
 
-Reminders are inexact and may arrive late under Doze or battery management. Reboot and process start rearm pending ones. Force-stop, vendor background restrictions and delayed reboot broadcasts can postpone delivery until the next launch. [Android alarm timing](https://developer.android.com/develop/background-work/services/alarms)
+The notification shows the title. A lock screen set to hide private content shows only "Avenelle reminder". Reminders saved before titles were kept there show the generic text until they are edited.
+
+Reminders use exact alarms when Android allows them. Newer Android versions can withhold this permission. The reminder is then still set, may arrive a few minutes late, and the app offers **Allow exact time**, which opens the Android setting. Granting it rearms pending reminders. Reboot and process start also rearm them. Force-stop, vendor background restrictions and delayed reboot broadcasts can still postpone delivery until the next launch. [Android alarm timing](https://developer.android.com/develop/background-work/services/alarms)
 
 A card says a reminder is saved only after Android accepts the alarm. If the answer never arrives, the card says so, and trying again reuses the same reminder ID instead of adding a second one.

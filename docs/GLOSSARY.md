@@ -6,7 +6,7 @@
 |---|---|
 | Action Card | A chat entry that shows one request handled on the phone and its result. |
 | Handoff | Confirmation that Android accepted an intent to open a launcher or HTTPS destination. |
-| Inexact Reminder | An Android notification scheduled for an instant that the OS may deliver later. |
+| Reminder | An Android notification scheduled for one instant. It may arrive late when Android withholds exact timing. |
 | Uncertain Outcome | An execution state where the app could not verify the result and does not automatically repeat the action. |
 
 

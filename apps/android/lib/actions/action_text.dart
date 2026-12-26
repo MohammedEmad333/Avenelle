@@ -32,6 +32,13 @@ String actionProblem(Object failure, bool arabic) {
   };
 }
 
+String lateReminders(bool arabic) => arabic
+    ? 'قد يصل التذكير متأخرًا بضع دقائق.'
+    : 'Reminders may arrive a few minutes late.';
+
+String allowExactLabel(bool arabic) =>
+    arabic ? 'السماح بالوقت الدقيق' : 'Allow exact time';
+
 String actionTime(BuildContext context, DateTime at, bool arabic) {
   final now = DateTime.now();
   final days = DateTime.utc(

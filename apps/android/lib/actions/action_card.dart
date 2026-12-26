@@ -44,6 +44,9 @@ class ActionItem extends ChangeNotifier {
   DateTime? at;
   ActionStep step = ActionStep.working;
   Object? failure;
+
+  /// Android may delay this reminder until exact timing is allowed.
+  bool late = false;
   bool _saved = false;
   bool _disposed = false;
 
@@ -70,12 +73,36 @@ class ActionItem extends ChangeNotifier {
     final actions = await engine();
     if (reminder) {
       await actions.setReminder(id, label, at!, arabic: arabic);
+      late = await _isLate();
     } else {
       await actions.saveNote(id, label);
     }
     _saved = true;
     return ActionStep.saved;
   });
+
+  Future<bool> _isLate() async {
+    try {
+      return !await (await engine()).exactTiming();
+    } on Object {
+      return false; // The reminder itself is saved; this is only a hint.
+    }
+  }
+
+  Future<void> allowExactTiming() async {
+    try {
+      await (await engine()).allowExactTiming();
+    } on Object {
+      // The card keeps saying that the reminder may be late.
+    }
+  }
+
+  /// Looks again after the user returns from Android settings.
+  Future<void> recheck() async {
+    if (!late) return;
+    late = await _isLate();
+    if (!_disposed) notifyListeners();
+  }
 
   Future<void> change({String? text, DateTime? time}) async {
     label = text ?? label;
@@ -187,6 +214,11 @@ class ActionCard extends StatelessWidget {
                           ),
                           if (detail != null)
                             Text(detail, style: theme.textTheme.bodyMedium),
+                          if (item.step == ActionStep.saved && item.late)
+                            Text(
+                              lateReminders(item.arabic),
+                              style: theme.textTheme.bodySmall,
+                            ),
                         ],
                       ),
                     ),
@@ -300,7 +332,12 @@ class ActionCard extends StatelessWidget {
       case ActionStep.working || ActionStep.undone:
         return const [];
       case ActionStep.saved:
-        return [button(tr('Undo', 'تراجع'), item.undo), edit];
+        return [
+          if (item.late)
+            button(allowExactLabel(item.arabic), item.allowExactTiming),
+          button(tr('Undo', 'تراجع'), item.undo),
+          edit,
+        ];
       case ActionStep.asking when !item.reminder || item.label.isEmpty:
         return [chat, button(tr('Add it', 'اكتبها'), () => _edit(context))];
       case ActionStep.asking

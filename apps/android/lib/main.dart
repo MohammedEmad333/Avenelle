@@ -197,6 +197,11 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appResumed = state == AppLifecycleState.resumed;
+    if (_appResumed) {
+      for (final card in _cards) {
+        unawaited(card.recheck());
+      }
+    }
     _updateVoiceForeground();
     // The Android mic permission prompt can make the app temporarily inactive.
     if (state == AppLifecycleState.hidden ||

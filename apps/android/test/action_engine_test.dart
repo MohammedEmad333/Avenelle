@@ -84,6 +84,8 @@ void main() {
     await engine.setReminder(id, 'Study', at, arabic: false);
     final later = at.add(const Duration(hours: 1));
     await engine.setReminder(id, 'Study more', later, arabic: false);
+    // Android needs the title for the notification.
+    expect(device.rows.values.single['label'], 'Study more');
     final item = (await engine.reminders()).single;
     expect((item.label, item.at), ('Study more', later));
     await engine.cancelReminder(id);

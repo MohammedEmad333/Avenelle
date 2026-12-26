@@ -23,6 +23,7 @@ class _ActionListScreenState extends State<ActionListScreen>
     with WidgetsBindingObserver {
   List<Reminder>? _reminders;
   Object? _failure;
+  bool _late = false;
   bool _busy = false;
   String _search = '';
 
@@ -60,8 +61,10 @@ class _ActionListScreenState extends State<ActionListScreen>
       failure = error;
     }
     List<Reminder>? reminders;
+    var late = false;
     try {
       reminders = await widget.engine.reminders();
+      late = !await widget.engine.exactTiming();
     } on Object catch (error) {
       failure ??= error;
     }
@@ -69,6 +72,7 @@ class _ActionListScreenState extends State<ActionListScreen>
     setState(() {
       _reminders = reminders ?? _reminders;
       _failure = failure;
+      _late = late;
       _busy = false;
     });
   }
@@ -201,6 +205,19 @@ class _ActionListScreenState extends State<ActionListScreen>
                   'None yet. In the chat, try “Remind me to call Sara at 5”.',
                   'لا يوجد بعد. جرّب في المحادثة «ذكّرني أتصل بسارة الساعة 5».',
                 ),
+              ),
+            if (_late && reminders.any((item) => item.pending))
+              Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(lateReminders(widget.arabic)),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () => _run(widget.engine.allowExactTiming),
+                    child: Text(allowExactLabel(widget.arabic)),
+                  ),
+                ],
               ),
             for (final item in reminders)
               ListTile(

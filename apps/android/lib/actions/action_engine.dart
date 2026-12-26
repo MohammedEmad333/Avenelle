@@ -233,6 +233,7 @@ class ActionEngine {
           'owner': owner,
           'id': id,
           'at': at.millisecondsSinceEpoch,
+          'label': value,
           'arabic': arabic,
         });
         if (result != 'scheduled') throw const ActionException('uncertain');
@@ -244,6 +245,13 @@ class ActionEngine {
       }
     });
   }
+
+  /// Whether Android lets reminders arrive on time, not a few minutes late.
+  Future<bool> exactTiming() async =>
+      await _ask('reminders.exact', const {}) == true;
+
+  /// Opens the Android setting that allows exact timing.
+  Future<void> allowExactTiming() => _handOff('reminders.allowExact', '');
 
   Future<void> cancelReminder(String id) => _inTurn(() async {
     try {

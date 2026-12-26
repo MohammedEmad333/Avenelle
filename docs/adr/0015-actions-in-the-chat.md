@@ -14,9 +14,10 @@ ADR 0009 put every action behind a separate screen with four permission switches
 - Ask only for what is missing. An unclear time ("by 5pm", two times, a time already past) is asked for, never guessed.
 - Open apps and websites only after one tap on a card that names the destination.
 - Confirm before deleting a saved note or reminder from the list. **Undo** on a new card needs no confirmation.
+- Show the reminder's title in its notification, except on a lock screen that hides private content, and use exact alarms when Android allows them. The title is therefore also kept in the app's private storage, outside the encrypted snapshot, until the reminder is shown or cancelled.
 - Remove the in-app permission switches, the 60-second approvals and the action history. Android's own notification permission still applies and is requested with the first reminder.
 
-If this is accepted, it replaces the review, approval and history parts of ADR 0009. The closed set of actions, account ownership, encrypted storage and narrow Android ports stay.
+If this is accepted, it replaces the review, approval, history, generic notification and inexact alarm parts of ADR 0009. The closed set of actions, account ownership, encrypted storage and narrow Android ports stay.
 
 ## Consequences
 
