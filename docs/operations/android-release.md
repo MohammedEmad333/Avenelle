@@ -37,3 +37,14 @@ Raise `version:` in `apps/android/pubspec.yaml` for every release: the number af
 ## Moving from a debug build
 
 A debug build is signed with the local debug key, so a release build cannot be installed over it. The debug app must be uninstalled first. That removes its data on the phone: the remembered sign-in, saved settings, Gemini and Groq switches, and device-only memory notes. Synced memories, conversations and provider keys stay on the server. After that, release updates install over each other with `adb install -r` and keep the data.
+
+## Avenelle Test
+
+GitHub Actions also builds **Avenelle Test**, a copy for trying changes on a phone without the release key. It has its own name and application ID (`com.mohammedemad333.avenelle.test`), so it installs beside the real app and does not touch its data. It uses the live server, so sign-ins, chats and synced memories there are real.
+
+- **Get it:** open a finished run on `main`, or a manually started run on any branch, and download the `avenelle-test-…` artifact. Artifacts are kept for 14 days.
+- **Phones:** 64-bit ARM only, which keeps the download small.
+- **Build type:** Flutter's profile mode, which runs close to release speed.
+- **Updating:** each run signs with a new temporary key. Uninstall the old Avenelle Test before installing a newer one. Leave the real Avenelle installed.
+
+It is not a release. Real updates still need the release key and the steps above.

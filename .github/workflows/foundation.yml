@@ -75,6 +75,27 @@ jobs:
       - run: flutter build apk --debug --dart-define=AVENELLE_API_URL=http://127.0.0.1:8000
       - run: ./gradlew testDebugUnitTest
         working-directory: apps/android/android
+      - name: Build Avenelle Test against the live server
+        run: |
+          flutter build apk --profile --target-platform android-arm64 \
+            --dart-define=AVENELLE_API_URL=https://avenelle.edubridge.win \
+            --dart-define=AVENELLE_OPEN_REGISTRATION=false
+          mkdir -p test-build
+          cp build/app/outputs/flutter-apk/app-profile.apk test-build/avenelle-test.apk
+          aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -n 1)
+          "$aapt2" dump badging test-build/avenelle-test.apk > "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.mohammedemad333.avenelle.test'" "$RUNNER_TEMP/badging.txt"
+          grep -F "application-label:'Avenelle Test'" "$RUNNER_TEMP/badging.txt"
+          cd test-build
+          sha256sum avenelle-test.apk | tee SHA256SUMS
+          ls -l avenelle-test.apk
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        with:
+          name: avenelle-test-${{ github.sha }}
+          path: apps/android/test-build/
+          if-no-files-found: error
+          retention-days: 14
       - name: Package Android device validation build
         if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/realtime-voice' || github.ref == 'refs/heads/feat/persistent-memory' || github.ref == 'refs/heads/feat/animated-avatar' || github.ref == 'refs/heads/feat/android-action-engine')
         run: |
