@@ -160,8 +160,8 @@ class IllustratedAvatarRenderer implements AvatarRenderer {
   static double blinkAt(AvatarActivity activity, double phase) {
     final progress = switch (activity) {
       AvatarActivity.idle => phase,
-      // One 300 ms blink in each 3.6 s speech cycle.
-      AvatarActivity.speaking => (phase - .6) * 12,
+      // One 300 ms blink in each 4.8 s speech cycle.
+      AvatarActivity.speaking => (phase - .6) * 16,
       _ => 0.0,
     };
     if (progress <= 0 || progress >= 1) return 0;

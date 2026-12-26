@@ -142,7 +142,7 @@ class _AvatarViewState extends State<AvatarView>
         _animation.duration = const Duration(milliseconds: 460);
         _animation.forward();
       case AvatarActivity.speaking:
-        _animation.repeat(period: const Duration(milliseconds: 3600));
+        _animation.repeat(period: const Duration(milliseconds: 4800));
       default:
         break;
     }

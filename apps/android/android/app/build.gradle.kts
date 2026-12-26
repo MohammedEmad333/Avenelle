@@ -40,6 +40,12 @@ android {
         release {
             signingConfig = signingConfigs.findByName("release")
         }
+        // "Avenelle Test" installs beside the real app and never replaces it.
+        getByName("profile") {
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            manifestPlaceholders["appLabel"] = "Avenelle Test"
+        }
     }
     gradle.taskGraph.whenReady {
         val releasing = allTasks.any {
@@ -67,6 +73,7 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Avenelle"
     }
 
 }

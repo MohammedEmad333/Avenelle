@@ -20,7 +20,7 @@ Documentation reviewed on 2026-12-10. Performance and memory entries describe ex
 
 ## Playback
 
-Android TextToSpeech reports an utterance start shortly before playback. The existing method channel forwards the start for the current utterance. Done, stop, failure, timeout, and lifecycle cancellation reset the playback signal. Stale callback IDs are ignored. The bridge does not use audio buffers or text ranges. Android's `onRangeStart` depends on the installed engine and reports text spans without visemes. The mouth follows a fixed 3.6 s pattern of closed, "ah", "ee" and "oo" shapes with one blink. It is an approximation gated by playback events and does not match the words. [Android TTS callbacks](https://developer.android.com/reference/android/speech/tts/UtteranceProgressListener)
+Android TextToSpeech reports an utterance start shortly before playback. The existing method channel forwards the start for the current utterance. Done, stop, failure, timeout, and lifecycle cancellation reset the playback signal. Stale callback IDs are ignored. The bridge does not use audio buffers or text ranges. Android's `onRangeStart` depends on the installed engine and reports text spans without visemes. The mouth follows a fixed 4.8 s pattern of closed, "ah", "ee" and "oo" shapes with one blink. It is an approximation gated by playback events and does not match the words. [Android TTS callbacks](https://developer.android.com/reference/android/speech/tts/UtteranceProgressListener)
 
 - [Animation states](../design/animation-states.md)
 - [Character and asset rights](../design/character-identity.md)
