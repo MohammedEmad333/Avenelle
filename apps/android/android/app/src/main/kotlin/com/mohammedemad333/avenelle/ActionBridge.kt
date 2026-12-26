@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -81,6 +82,14 @@ internal class ActionBridge(private val activity: Activity, messenger: BinaryMes
                         activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 7331)
                     } else result.success(false)
                 }
+                "reminders.exact" -> result.success(ActionReminders.exact(activity))
+                "reminders.allowExact" -> {
+                    if (Build.VERSION.SDK_INT >= 31) {
+                        activity.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                            Uri.fromParts("package", activity.packageName, null)))
+                    }
+                    result.success("handoff")
+                }
                 "reminders.list", "reminders.set", "reminders.cancel", "reminders.revoke" -> {
                     val owner = requireNotNull(call.argument<String>("owner"))
                     require(actionUuid.matches(owner))
@@ -92,7 +101,8 @@ internal class ActionBridge(private val activity: Activity, messenger: BinaryMes
                                 "reminders.set" -> {
                                     val id = requireNotNull(call.argument<String>("id"))
                                     val at = requireNotNull(call.argument<Number>("at")).toLong()
-                                    ActionReminders.schedule(activity, owner, id, at, call.argument<Boolean>("arabic") == true)
+                                    val label = requireNotNull(call.argument<String>("label"))
+                                    ActionReminders.schedule(activity, owner, id, at, label, call.argument<Boolean>("arabic") == true)
                                 }
                                 "reminders.cancel" -> {
                                     val id = requireNotNull(call.argument<String>("id"))

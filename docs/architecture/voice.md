@@ -1,6 +1,6 @@
 # Android voice interaction
 
-The Action Engine is entered through the chat composer or the conversation drawer. The voice provider and recognition lifecycle cannot execute actions or manufacture approvals. A recognized draft can be edited before it is sent through the composer.
+Actions start only from a message sent in the chat composer or from the **Notes & reminders** page. The voice provider and recognition lifecycle cannot start them. A recognized draft can be edited before it is sent through the composer.
 
 Avenelle's voice feature is turn-based. Tap the microphone, speak, stop or let the recognizer detect the end, then review the draft in the composer. Only pressing Send submits text through the existing chat API. Partial transcripts appear in a separate listening indicator.
 

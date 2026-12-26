@@ -4,12 +4,9 @@
 
 | Term | Definition |
 |---|---|
-| Action History | Account-owned audit records containing operation names, approval, status and outcome codes. |
-| Action Proposal | An immutable capability ID and validated input prepared for user review. |
-| Approval Grant | An account-scoped, single-use in-memory authorization for one immutable proposal. |
-| Capability Registry | The closed set of actions and their input, output, platform, risk and permission requirements. |
+| Action Card | A chat entry that shows one request handled on the phone and its result. |
 | Handoff | Confirmation that Android accepted an intent to open a launcher or HTTPS destination. |
-| Inexact Reminder | An Android notification scheduled for an instant that the OS may deliver later. |
+| Reminder | An Android notification scheduled for one instant. It may arrive late when Android withholds exact timing. |
 | Uncertain Outcome | An execution state where the app could not verify the result and does not automatically repeat the action. |
 
 
@@ -17,7 +14,7 @@ Project terminology is listed alphabetically. Keep definitions concise and use t
 
 - **Access Session:** A server-side record binding a short-lived bearer token digest to an account and expiry.
 - **Account:** An Avenelle identity identified by a UUID and registered with an email address and password.
-- **Action Engine:** The controlled subsystem that validates, authorizes, and executes supported Android or backend actions.
+- **Action Engine:** The controlled subsystem that saves notes and reminders and opens apps and websites on Android.
 - **AI Brain:** The orchestration layer responsible for conversation context, reasoning requests, planning, and tool selection. It is not an individual model.
 - **Alembic:** The tool that versions and applies changes to the PostgreSQL schema.
 - **Android Companion:** Avenelle's primary Android application.

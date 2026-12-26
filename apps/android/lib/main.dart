@@ -6,8 +6,10 @@ import 'avatar/avatar_state.dart';
 import 'avatar/avatar_view.dart';
 import 'chat_api.dart';
 import 'device_preferences.dart';
+import 'actions/action_card.dart';
 import 'actions/action_engine.dart';
-import 'actions/action_screen.dart';
+import 'actions/action_list_screen.dart';
+import 'actions/action_request.dart';
 import 'memory_repository.dart';
 import 'memory_screen.dart';
 import 'provider_settings.dart';
@@ -26,6 +28,7 @@ class AvenelleApp extends StatefulWidget {
     super.key,
     this.api,
     this.voiceServices,
+    this.actionPorts,
     this.preferences = const AndroidPreferenceStore(),
     this.openRegistration = const bool.fromEnvironment(
       'AVENELLE_OPEN_REGISTRATION',
@@ -34,6 +37,9 @@ class AvenelleApp extends StatefulWidget {
   });
   final ChatApi? api;
   final VoiceServices? voiceServices;
+
+  /// Where notes are kept and phone actions run; null uses Android.
+  final ActionPorts? actionPorts;
 
   /// Where language, tone and avatar choices are kept; null keeps nothing.
   final PreferenceStore? preferences;
@@ -79,7 +85,10 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   bool _moreChats = false;
   bool _stopping = false;
   ActionEngine? _actions;
-  bool _openingActions = false;
+  bool _itemsOpen = false;
+
+  /// Requests handled on this phone, shown among the chat messages.
+  final _cards = <ActionItem>[];
   int _sessionVersion = 0;
   String _tone = 'balanced';
   String _address = 'unspecified';
@@ -188,6 +197,11 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _appResumed = state == AppLifecycleState.resumed;
+    if (_appResumed) {
+      for (final card in _cards) {
+        unawaited(card.recheck());
+      }
+    }
     _updateVoiceForeground();
     // The Android mic permission prompt can make the app temporarily inactive.
     if (state == AppLifecycleState.hidden ||
@@ -205,6 +219,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _actions?.close();
+    _clearCards();
     _memory?.close();
     _dialogue?.dispose();
     _dialogue = null;
@@ -257,6 +272,8 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     _failedTurn = null;
     _sessionVersion++;
     _actions?.close();
+    _actions = null;
+    _clearCards();
     _memory?.close();
     _memory = null;
     if (_dialogue case final dialogue?) unawaited(dialogue.stop());
@@ -388,6 +405,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     _run(() async {
       setState(() {
         _selected = chat;
+        _clearCards();
         _messages.clear();
         _moreMessages = false;
       });
@@ -395,62 +413,105 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     });
   }
 
-  Future<void> _openActions(
-    BuildContext context,
-    HttpChatApi api, {
-    ActionDraft? draft,
-  }) async {
-    if (_openingActions || _actions != null) return;
-    final navigator = Navigator.of(context);
-    final messenger = ScaffoldMessenger.of(context);
+  void _clearCards() {
+    for (final card in _cards) {
+      card.dispose();
+    }
+    _cards.clear();
+  }
+
+  /// The signed-in account's notes and reminders, opened once per session.
+  Future<ActionEngine> _actionEngine(MemoryCloud api) async {
+    if (_actions case final ready?) return ready;
     final version = _sessionVersion;
-    _openingActions = true;
+    final owner = await api.memoryAccount();
+    final engine = ActionEngine(
+      owner,
+      widget.actionPorts?.store ?? AndroidActionStore(),
+      widget.actionPorts?.device ?? AndroidDeviceActions(),
+    );
+    await engine.open();
+    if (!mounted || version != _sessionVersion || !_signedIn) {
+      engine.close();
+      throw const ActionException('session');
+    }
+    // Two requests may have opened it at once; keep the first.
+    return _actions ??= engine;
+  }
+
+  Future<void> _openItems(BuildContext context, MemoryCloud api) async {
+    if (_itemsOpen) return;
+    _itemsOpen = true;
+    final navigator = Navigator.of(context);
+    final version = _sessionVersion;
     try {
-      final owner = await api.memoryAccount();
-      if (!mounted ||
-          version != _sessionVersion ||
-          !_signedIn ||
-          _voice.active) {
-        return;
-      }
-      final actions = ActionEngine(
-        owner,
-        AndroidActionStore(),
-        AndroidDeviceActions(),
-        validateHandoff: (action, target) =>
-            api.validateDeviceAction(owner, action, target),
-      );
-      _actions = actions;
-      if (draft != null) _message.clear();
-      final result = await navigator.push<String>(
-        MaterialPageRoute<String>(
-          builder: (_) =>
-              ActionScreen(engine: actions, arabic: _arabic, draft: draft),
+      final engine = await _actionEngine(api);
+      if (!mounted || version != _sessionVersion) return;
+      await navigator.push<void>(
+        MaterialPageRoute(
+          builder: (_) => ActionListScreen(engine: engine, arabic: _arabic),
         ),
       );
-      if (mounted && version == _sessionVersion && result != null) {
-        messenger.showSnackBar(SnackBar(content: Text(result)));
-      }
     } on Object catch (failure) {
       if (mounted && version == _sessionVersion) _showError(failure);
     } finally {
-      _actions?.close();
-      _actions = null;
-      _openingActions = false;
+      _itemsOpen = false;
     }
   }
 
   Future<void> _send(BuildContext context) async {
     final text = _message.text.trim();
     if (_busy || text.isEmpty || _voice.recognizing) return;
-    if (_api case final HttpChatApi api) {
-      if (ActionDraft.fromChat(text) case final draft?) {
-        await _openActions(context, api, draft: draft);
+    if (_api case final MemoryCloud api) {
+      final request = parseAction(text, DateTime.now());
+      var apps = const <String, String>{};
+      if (request case AppRequest(:final name, :final browser)) {
+        final version = _sessionVersion;
+        setState(() => _loading = true);
+        try {
+          final installed = await (await _actionEngine(api)).apps();
+          apps = matchApps(installed, name, browser: browser);
+        } on Object {
+          // Handled below: the card or the chat answers.
+        }
+        if (!mounted || version != _sessionVersion) return;
+        setState(() => _loading = false);
+      }
+      if (!context.mounted) return;
+      // "Open" something that is not an app is ordinary chat.
+      final ordinary =
+          request == null ||
+          request is AppRequest && apps.isEmpty && !request.explicit;
+      if (!ordinary) {
+        _message.clear();
+        if (request is ShowItemsRequest) {
+          await _openItems(context, api);
+          return;
+        }
+        final card = ActionItem(
+          message: text,
+          after: _messages.lastOrNull?.id,
+          request: request,
+          engine: () => _actionEngine(api),
+          arabic: _arabic,
+          apps: apps,
+        );
+        setState(() {
+          _notice = _error = null;
+          _cards.add(card);
+        });
+        await card.start();
         return;
       }
     }
     _message.clear();
     await _sendTurn(text);
+  }
+
+  void _sendCardAsChat(ActionItem card) {
+    if (_busy || !_cards.remove(card)) return;
+    card.dispose();
+    unawaited(_sendTurn(card.message));
   }
 
   /// Sends [text] as a turn. With [retry], the server reuses the user message
@@ -992,20 +1053,23 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                     Navigator.pop(context);
                     _run(() async {
                       await _create();
+                      if (mounted) setState(_clearCards);
                     });
                   },
             icon: const Icon(Icons.add),
             label: Text(tr('new')),
           ),
           const SizedBox(height: 10),
-          if (_api case final HttpChatApi api)
+          if (_api case final MemoryCloud api)
             ListTile(
-              leading: const Icon(Icons.fact_check_outlined),
-              title: Text(_arabic ? 'الإجراءات' : 'Actions'),
+              leading: const Icon(Icons.sticky_note_2_outlined),
+              title: Text(
+                _arabic ? 'الملاحظات والتذكيرات' : 'Notes & reminders',
+              ),
               enabled: !_busy,
               onTap: () {
                 Navigator.pop(context);
-                unawaited(_openActions(context, api));
+                unawaited(_openItems(context, api));
               },
             ),
           if (_conversations.isEmpty)
@@ -1209,9 +1273,27 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
       offline: _error == 'offline' || _error == 'timeout',
       failed: _error != null && _error != 'offline' && _error != 'timeout',
     );
+    // Each card stays under the message it followed when it was made.
+    List<Widget> cards(int index) => [
+      for (final card in _cards)
+        if (_messages.lastIndexWhere(
+              (item) => card.after != null && item.id <= card.after!,
+            ) ==
+            index) ...[
+          _bubble(context, 'user', card.message),
+          ActionCard(
+            key: ObjectKey(card),
+            item: card,
+            onChat: _busy ? null : () => _sendCardAsChat(card),
+          ),
+        ],
+    ];
     final rows = [
-      for (final item in _messages)
+      ...cards(-1),
+      for (final (index, item) in _messages.indexed) ...[
         _bubble(context, item.role, item.text, playable: true),
+        ...cards(index),
+      ],
       if (_pending != null) _bubble(context, 'user', _pending!),
       if (_pending != null && (_delta.isNotEmpty || !_stopping))
         _bubble(context, 'assistant', _delta.isEmpty ? tr('thinking') : _delta),
