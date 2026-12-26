@@ -1,3 +1,4 @@
+import 'package:avenelle/avatar/avatar_view.dart';
 import 'package:avenelle/chat_api.dart';
 import 'package:avenelle/main.dart';
 import 'package:avenelle/voice.dart';
@@ -131,4 +132,48 @@ void main() {
       expect(find.text('تسجيل الدخول'), findsOneWidget);
     },
   );
+
+  testWidgets('the large portrait fits a narrow screen with large text', (
+    tester,
+  ) async {
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      AvenelleApp(
+        api: TestConversationalChat(),
+        voiceServices: FakeVoice().ports,
+      ),
+    );
+    await enterCredentials(tester);
+    final portrait = find.byType(AvatarView);
+    for (final (large, side) in [(false, 176.0), (true, 208.0)]) {
+      if (large) {
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        final option = find.text('Larger character');
+        await tester.scrollUntilVisible(
+          option,
+          120,
+          scrollable: find.byType(Scrollable).last,
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byTooltip('Voice conversation'));
+      await tester.pumpAndSettle();
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      await tester.pumpAndSettle();
+      expect(tester.getSize(portrait.last), Size.square(side));
+      expect(tester.takeException(), isNull);
+      tester.view.reset();
+      tester.platformDispatcher.clearTextScaleFactorTestValue();
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(BackButton));
+      await tester.pumpAndSettle();
+    }
+  });
 }

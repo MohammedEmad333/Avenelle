@@ -115,12 +115,12 @@ class VoiceConversationScreen extends StatelessWidget {
                     ),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(36),
+                    padding: const EdgeInsets.all(28),
                     child: AvatarView(
                       activity: activity,
                       preferences: avatar,
-                      compactSize: 92,
-                      largeSize: 118,
+                      compactSize: 176,
+                      largeSize: 208,
                     ),
                   ),
                 ),
@@ -145,6 +145,8 @@ class VoiceConversationScreen extends StatelessWidget {
               ],
               const SizedBox(height: 20),
               DropdownButtonFormField<String>(
+                // Lets the menu shrink on narrow screens with large text.
+                isExpanded: true,
                 initialValue: voice.settings.language,
                 decoration: InputDecoration(
                   labelText: tr('voiceLanguageLabel'),
