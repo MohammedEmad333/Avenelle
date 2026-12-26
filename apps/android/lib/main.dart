@@ -341,7 +341,12 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
       return;
     }
     setState(() {
-      if (!append) _messages.clear();
+      if (!append) {
+        _messages.clear();
+        // The saved messages replace the turn that was on screen.
+        _pending = null;
+        _delta = '';
+      }
       _messages.insertAll(0, page);
       _moreMessages = page.length == 50;
     });
@@ -521,11 +526,8 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     required int version,
     required String id,
   }) async {
-    setState(() {
-      _stopping = true;
-      _pending = null;
-      _delta = '';
-    });
+    // Keep the finished turn on screen until its saved copy has loaded.
+    setState(() => _stopping = true);
     try {
       if (chat != null) await _loadHistory(chat);
       if (mounted && version == _sessionVersion) await _reloadConversations();
@@ -537,6 +539,8 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
       if (mounted && version == _sessionVersion && _turn == id) {
         setState(() {
           _turn = null;
+          _pending = null;
+          _delta = '';
           _stopping = false;
         });
       }
@@ -1209,7 +1213,7 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
       for (final item in _messages)
         _bubble(context, item.role, item.text, playable: true),
       if (_pending != null) _bubble(context, 'user', _pending!),
-      if (_pending != null)
+      if (_pending != null && (_delta.isNotEmpty || !_stopping))
         _bubble(context, 'assistant', _delta.isEmpty ? tr('thinking') : _delta),
     ];
     return Scaffold(

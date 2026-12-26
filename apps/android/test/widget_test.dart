@@ -81,6 +81,19 @@ class TestChatApi implements ChatApi {
   }
 }
 
+/// Holds each history request until the test releases it.
+class SlowHistoryApi extends TestChatApi {
+  Completer<void>? gate;
+  bool failHistory = false;
+
+  @override
+  Future<List<ChatMessage>> history(String conversation, {int? before}) async {
+    await gate?.future;
+    if (failHistory) throw const ApiFailure('offline');
+    return super.history(conversation, before: before);
+  }
+}
+
 class AccountChatApi extends TestChatApi implements AccountApi {
   String stored = 'male';
   bool failSave = false;
@@ -522,5 +535,79 @@ void main() {
     await tester.enterText(find.byKey(const Key('composer')), 'مرحبا.');
     await tester.pump();
     expect(composer(), TextDirection.rtl);
+  });
+
+  testWidgets('a finished reply stays visible while history reloads', (
+    tester,
+  ) async {
+    final api = SlowHistoryApi();
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
+    await enterCredentials(tester);
+    for (final (failed, question, reply) in [
+      (false, 'First question', 'First reply'),
+      (true, 'Second question', ''),
+    ]) {
+      await tester.enterText(find.byKey(const Key('composer')), question);
+      await tester.tap(find.byIcon(Icons.arrow_upward));
+      await tester.pump();
+      await tester.pump();
+      api.active!.add(const ChatEvent('started'));
+      final chat = api.chats.first.id;
+      api.gate = Completer<void>();
+      if (failed) {
+        api.active!.addError(const ApiFailure('generation_failed'));
+      } else {
+        api.active!.add(ChatEvent('delta', reply));
+        api.rows[chat]!.add(ChatMessage(3, 'assistant', reply));
+        api.active!.add(const ChatEvent('done', 'completed'));
+      }
+      unawaited(api.active!.close());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      // The server has not sent the history yet.
+      expect(find.text(question), findsOneWidget);
+      expect(find.text('Preparing a response…'), findsNothing);
+      if (!failed) expect(find.text(reply), findsOneWidget);
+
+      api.gate!.complete();
+      api.gate = null;
+      await tester.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      expect(find.text('First reply'), findsOneWidget);
+    }
+  });
+
+  testWidgets('a failed history reload clears the finished turn', (
+    tester,
+  ) async {
+    final api = SlowHistoryApi();
+    await tester.pumpWidget(
+      AvenelleApp(api: api, voiceServices: FakeVoice().ports),
+    );
+    await enterCredentials(tester);
+    await tester.enterText(find.byKey(const Key('composer')), 'Question');
+    await tester.tap(find.byIcon(Icons.arrow_upward));
+    await tester.pump();
+    await tester.pump();
+    api.failHistory = true;
+    api.active!
+      ..add(const ChatEvent('started'))
+      ..add(const ChatEvent('delta', 'Reply'))
+      ..add(const ChatEvent('done', 'completed'));
+    unawaited(api.active!.close());
+    await tester.pumpAndSettle();
+    expect(find.text('Reply'), findsNothing);
+    expect(find.text('Retry'), findsOneWidget);
+
+    api.failHistory = false;
+    api.rows[api.chats.first.id]!.add(
+      const ChatMessage(3, 'assistant', 'Reply'),
+    );
+    await tester.tap(find.text('Retry'));
+    await tester.pumpAndSettle();
+    expect(find.text('Question'), findsOneWidget);
+    expect(find.text('Reply'), findsOneWidget);
   });
 }
