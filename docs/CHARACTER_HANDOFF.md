@@ -1,12 +1,12 @@
 # Avenelle character integration handoff
 
-Updated December 18, 2026 against app revision `162cc2d25c6a226adf0b2fe16ffec31c47adce4a`.
+Updated December 26, 2026 for the 2D portrait.
 
 ## Current Android behavior
 
-The assistant and voice screens still use the bundled Flutter vector portrait. Settings provides a preview and appearance controls. The renderer consumes avatar activity, expression and animation phase. Android text-to-speech events drive approximate mouth movement.
+The assistant and voice screens use an illustrated 2D portrait built from the approved v2 character art. The earlier vector portrait remains as a fallback. Settings provides a preview and appearance controls. The renderer consumes avatar activity, expression and animation phase. Android text-to-speech events drive approximate mouth movement.
 
-The 2D identity direction is approved for modeling. Phase 03A.4 has a facial study awaiting visual review. The owner approved refining the chin, nose, lip edges and eyes. The 3D likeness and Android replacement remain pending. There is no runtime asset to integrate at this checkpoint.
+The owner approved the v2 character design and the use of its head images in this public repository. The 3D likeness and its Android integration remain pending. There is no 3D runtime asset to integrate yet.
 
 ## Next integration review
 
@@ -15,4 +15,4 @@ The 2D identity direction is approved for modeling. Phase 03A.4 has a facial stu
 3. Preserve the [avatar activity contract](architecture/avatar.md) and [existing portrait behavior](design/character-identity.md). Verify idle, listening, speaking, interruption and return to idle. Test Settings, reduced motion, accessibility and fallback behavior on a physical device.
 4. Record actual results using the [Android validation checklist](testing/android-avatar-validation.md), including frame time, memory use and playback timing. Obtain release approval separately.
 
-This handoff changes documentation only. No app build or device validation was performed for this update.
+The 2D portrait has automated tests. It has not been checked on a physical device yet.

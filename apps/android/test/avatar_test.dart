@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:ui' show PictureRecorder;
 
 import 'package:avenelle/avatar/avatar_renderer.dart';
 import 'package:avenelle/avatar/avatar_state.dart';
 import 'package:avenelle/avatar/avatar_view.dart';
+import 'package:avenelle/avatar/illustrated_avatar_renderer.dart';
 import 'package:avenelle/voice.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -33,6 +35,17 @@ class TestAssetBundle extends CachingAssetBundle {
     if (data == null) throw FlutterError('Missing asset');
     return ByteData.sublistView(Uint8List.fromList(utf8.encode(data!)));
   }
+}
+
+Future<List<int>> pixels(AvatarRenderer renderer, AvatarFrame frame) async {
+  final recorder = PictureRecorder();
+  renderer.paint(Canvas(recorder), const Size.square(118), frame);
+  final picture = recorder.endRecording();
+  final image = await picture.toImage(118, 118);
+  final data = await image.toByteData();
+  picture.dispose();
+  image.dispose();
+  return data!.buffer.asUint8List();
 }
 
 Widget scene(
@@ -171,6 +184,7 @@ void main() {
         DefaultAssetBundle(
           bundle: TestAssetBundle(palette),
           child: const AvatarView(
+            renderer: VectorAvatarRenderer.new,
             activity: AvatarActivity.idle,
             expression: AvatarExpression.cheerful,
             preferences: AvatarPreferences(reducedMotion: true),
@@ -251,4 +265,134 @@ void main() {
       expect(find.byIcon(Icons.mic_none), findsOneWidget);
     },
   );
+
+  testWidgets('changing activity blends once, and not in reduced motion', (
+    tester,
+  ) async {
+    for (final reduced in [false, true]) {
+      final renderer = TestRenderer();
+      AvatarRenderer create() => renderer;
+      Widget view(AvatarActivity activity) => scene(
+        AvatarView(
+          activity: activity,
+          preferences: AvatarPreferences(reducedMotion: reduced),
+          renderer: create,
+        ),
+      );
+      await tester.pumpWidget(view(AvatarActivity.idle));
+      await tester.pump();
+      expect(renderer.frames.last.previous, isNull);
+      await tester.pumpWidget(view(AvatarActivity.error));
+      if (reduced) {
+        expect(renderer.frames.last.previous, isNull);
+        expect(renderer.frames.last.blend, 1);
+      } else {
+        expect(renderer.frames.last.previous, AvatarActivity.idle);
+        expect(renderer.frames.last.blend, lessThan(1));
+      }
+      expect(renderer.frames.last.activity, AvatarActivity.error);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(renderer.frames.last.previous, isNull);
+      final settled = renderer.frames.length;
+      await tester.pump(const Duration(seconds: 2));
+      expect(renderer.frames.length, settled);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  test('speech ends each cycle where it began and blinks once', () {
+    final (before, first, _) = IllustratedAvatarRenderer.speechAt(0);
+    expect(before, AvatarMouth.neutral);
+    expect(first, AvatarMouth.neutral);
+    expect(IllustratedAvatarRenderer.speechAt(1).$2, first);
+    var blinks = 0;
+    var closed = false;
+    final mouths = <AvatarMouth>{};
+    for (var i = 0; i <= 1000; i++) {
+      mouths.add(IllustratedAvatarRenderer.speechAt(i / 1000).$2);
+      final now =
+          IllustratedAvatarRenderer.blinkAt(AvatarActivity.speaking, i / 1000) >
+          .9;
+      if (now && !closed) blinks++;
+      closed = now;
+    }
+    expect(blinks, 1);
+    expect(mouths, {
+      AvatarMouth.neutral,
+      AvatarMouth.ah,
+      AvatarMouth.ee,
+      AvatarMouth.oo,
+    });
+    expect(IllustratedAvatarRenderer.blinkAt(AvatarActivity.error, .5), 0);
+  });
+
+  testWidgets('bundled portrait loads and draws every activity', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final renderer = IllustratedAvatarRenderer();
+      await renderer.initialize(rootBundle);
+      final pictures = <AvatarActivity, List<int>>{};
+      for (final activity in AvatarActivity.values) {
+        pictures[activity] = await pixels(
+          renderer,
+          AvatarFrame(activity: activity, expression: AvatarExpression.neutral),
+        );
+      }
+      expect(
+        pictures[AvatarActivity.idle],
+        isNot(pictures[AvatarActivity.error]),
+      );
+      expect(
+        pictures[AvatarActivity.listening],
+        isNot(pictures[AvatarActivity.thinking]),
+      );
+      final blink = await pixels(
+        renderer,
+        const AvatarFrame(
+          activity: AvatarActivity.idle,
+          expression: AvatarExpression.neutral,
+          phase: .5,
+        ),
+      );
+      expect(blink, isNot(pictures[AvatarActivity.idle]));
+      renderer.dispose();
+    });
+  });
+
+  testWidgets('unreadable images fall back to the vector portrait', (
+    tester,
+  ) async {
+    await tester.runAsync(() async {
+      final palette = await rootBundle.loadString(VectorAvatarRenderer.asset);
+      const frame = AvatarFrame(
+        activity: AvatarActivity.idle,
+        expression: AvatarExpression.neutral,
+      );
+      final vector = VectorAvatarRenderer();
+      await vector.initialize(TestAssetBundle(palette));
+      final illustrated = IllustratedAvatarRenderer();
+      await illustrated.initialize(TestAssetBundle(palette));
+      expect(await pixels(illustrated, frame), await pixels(vector, frame));
+      vector.dispose();
+      illustrated.dispose();
+    });
+  });
+
+  testWidgets('disposing during loading draws nothing', (tester) async {
+    await tester.runAsync(() async {
+      final renderer = IllustratedAvatarRenderer();
+      final loading = renderer.initialize(rootBundle);
+      renderer.dispose();
+      await loading;
+      final drawn = await pixels(
+        renderer,
+        const AvatarFrame(
+          activity: AvatarActivity.idle,
+          expression: AvatarExpression.neutral,
+        ),
+      );
+      expect(drawn.every((value) => value == 0), isTrue);
+    });
+  });
 }

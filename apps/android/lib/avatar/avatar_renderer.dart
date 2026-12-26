@@ -12,11 +12,17 @@ class AvatarFrame {
     required this.activity,
     required this.expression,
     this.phase = 0,
+    this.previous,
+    this.blend = 1,
   });
 
   final AvatarActivity activity;
   final AvatarExpression expression;
   final double phase;
+
+  /// The activity being left while [blend] rises from 0 to 1.
+  final AvatarActivity? previous;
+  final double blend;
 }
 
 /// Load only bundled assets. A renderer releases its resources on dispose.
@@ -97,7 +103,10 @@ class VectorAvatarRenderer implements AvatarRenderer {
     }
 
     final activity = frame.activity;
-    final phase = frame.phase;
+    // A speech cycle holds four of this portrait's mouth movements.
+    final phase = activity == AvatarActivity.speaking
+        ? frame.phase * 4 % 1
+        : frame.phase;
     final pulse = math.sin(phase * math.pi);
     canvas.save();
     canvas.translate(
