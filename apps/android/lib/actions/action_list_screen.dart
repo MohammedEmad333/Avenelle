@@ -135,6 +135,17 @@ class _ActionListScreenState extends State<ActionListScreen>
     _ => tr('It may not have been shown', 'ربما لم يظهر'),
   };
 
+  /// Reads in its own direction, but lines up with the rest of the row.
+  Widget _title(String text) => Align(
+    alignment: AlignmentDirectional.centerStart,
+    child: Text(
+      text,
+      textDirection: contentDirection(text),
+      maxLines: 6,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final title = Theme.of(context).textTheme.titleLarge;
@@ -195,10 +206,7 @@ class _ActionListScreenState extends State<ActionListScreen>
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(item.pending ? Icons.alarm : Icons.alarm_off),
-                title: Text(
-                  item.label ?? tr('Reminder', 'تذكير'),
-                  textDirection: contentDirection(item.label ?? ''),
-                ),
+                title: _title(item.label ?? tr('Reminder', 'تذكير')),
                 subtitle: Text(_status(item)),
                 onTap: _busy ? null : () => _editReminder(item),
                 trailing: IconButton(
@@ -239,12 +247,7 @@ class _ActionListScreenState extends State<ActionListScreen>
             for (final note in notes)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(
-                  note.value,
-                  textDirection: contentDirection(note.value),
-                  maxLines: 6,
-                  overflow: TextOverflow.ellipsis,
-                ),
+                title: _title(note.value),
                 onTap: _busy ? null : () => _editNote(note.key, note.value),
                 trailing: IconButton(
                   tooltip: tr('Delete note', 'حذف الملاحظة'),

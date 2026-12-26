@@ -114,6 +114,18 @@ void main() {
     expect(store.data[owner], isNot(contains('buy eggs')));
   });
 
+  testWidgets('an Arabic title lines up with its time in the list', (
+    tester,
+  ) async {
+    await start(tester);
+    await say(tester, 'ذكرني بكرة الساعة 5 أتصل بسارة');
+    await say(tester, 'Show my reminders');
+    expect(
+      tester.getTopLeft(find.text('أتصل بسارة')).dx,
+      moreOrLessEquals(tester.getTopLeft(find.text('Tomorrow, 5:00 PM')).dx),
+    );
+  });
+
   testWidgets('opening waits for one tap', (tester) async {
     await start(tester);
     await say(tester, 'Open YouTube');
