@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'avatar_renderer.dart';
 import 'avatar_state.dart';
+import 'illustrated_avatar_renderer.dart';
 
 class AvatarView extends StatefulWidget {
   const AvatarView({
@@ -11,7 +12,7 @@ class AvatarView extends StatefulWidget {
     required this.activity,
     required this.preferences,
     this.expression = AvatarExpression.neutral,
-    this.renderer = VectorAvatarRenderer.new,
+    this.renderer = IllustratedAvatarRenderer.new,
     this.compactSize = 56,
     this.largeSize = 88,
   });
@@ -28,8 +29,16 @@ class AvatarView extends StatefulWidget {
 }
 
 class _AvatarViewState extends State<AvatarView>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   late final _animation = AnimationController(vsync: this);
+
+  /// Eases the face from the previous activity to the current one.
+  late final _change = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 180),
+    value: 1,
+  );
+  AvatarActivity? _previous;
   AvatarRenderer? _renderer;
   Timer? _idle;
   bool _ready = false;
@@ -71,6 +80,10 @@ class _AvatarViewState extends State<AvatarView>
             widget.preferences.reducedMotion ||
         oldWidget.preferences.visible != widget.preferences.visible) {
       _updateMotion();
+    }
+    if (_allowMotion && oldWidget.activity != widget.activity) {
+      _previous = oldWidget.activity;
+      _change.forward(from: 0);
     }
   }
 
@@ -118,7 +131,10 @@ class _AvatarViewState extends State<AvatarView>
         !preferences.reducedMotion &&
         !MediaQuery.disableAnimationsOf(context) &&
         !MediaQuery.accessibleNavigationOf(context);
-    if (!_allowMotion) return;
+    if (!_allowMotion) {
+      _change.value = 1;
+      return;
+    }
     switch (widget.activity) {
       case AvatarActivity.idle:
         _scheduleBlink();
@@ -126,7 +142,7 @@ class _AvatarViewState extends State<AvatarView>
         _animation.duration = const Duration(milliseconds: 460);
         _animation.forward();
       case AvatarActivity.speaking:
-        _animation.repeat(period: const Duration(milliseconds: 900));
+        _animation.repeat(period: const Duration(milliseconds: 3600));
       default:
         break;
     }
@@ -145,6 +161,7 @@ class _AvatarViewState extends State<AvatarView>
     WidgetsBinding.instance.removeObserver(this);
     _idle?.cancel();
     _animation.dispose();
+    _change.dispose();
     _releaseRenderer();
     super.dispose();
   }
@@ -166,6 +183,8 @@ class _AvatarViewState extends State<AvatarView>
                     widget.activity,
                     widget.expression,
                     _animation,
+                    _change,
+                    _previous,
                   ),
                 ),
               )
@@ -192,13 +211,21 @@ class _AvatarViewState extends State<AvatarView>
 }
 
 class _AvatarPainter extends CustomPainter {
-  _AvatarPainter(this.renderer, this.activity, this.expression, this.animation)
-    : super(repaint: animation);
+  _AvatarPainter(
+    this.renderer,
+    this.activity,
+    this.expression,
+    this.animation,
+    this.change,
+    this.previous,
+  ) : super(repaint: Listenable.merge([animation, change]));
 
   final AvatarRenderer renderer;
   final AvatarActivity activity;
   final AvatarExpression expression;
   final Animation<double> animation;
+  final Animation<double> change;
+  final AvatarActivity? previous;
 
   @override
   void paint(Canvas canvas, Size size) => renderer.paint(
@@ -208,6 +235,8 @@ class _AvatarPainter extends CustomPainter {
       activity: activity,
       expression: expression,
       phase: animation.value,
+      previous: change.value < 1 ? previous : null,
+      blend: change.value,
     ),
   );
 

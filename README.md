@@ -59,7 +59,7 @@ Avenelle is a pre-release Android app (version 0.2.0) with its own backend. `mai
 - **Voice:** push-to-talk and turn-based voice conversations using on-device speech services.
 - **Memory:** optional encrypted memory with separate choices for sync and for sharing with a cloud model.
 - **Actions:** permissioned app and HTTPS handoffs, private notes, and inexact reminders.
-- **Avatar:** a provisional Flutter vector portrait. The final character is still in production.
+- **Avatar:** an illustrated 2D portrait that blinks, changes expression and moves its mouth during playback. A 3D character is still in production.
 
 Paid cloud inference and native cloud audio are not enabled. Physical-device validation is in progress: some reminder, storage, lifecycle, performance, and accessibility cases remain pending.
 
@@ -151,4 +151,4 @@ The Memory section defaults to off. Enable device memory for on-device notes, an
 
 ## Animated assistant
 
-Avenelle's provisional portrait uses bundled Flutter vector artwork. It is available on the assistant and voice screens with a preview and appearance controls in Settings. Playback animation follows local Android TTS events with approximate mouth motion. See the [avatar architecture](docs/architecture/avatar.md), [character design](docs/design/character-identity.md), and [Android avatar validation](docs/testing/android-avatar-validation.md).
+Avenelle's portrait uses small bundled images of the approved character. It is available on the assistant and voice screens with a preview and appearance controls in Settings. Playback animation follows local Android TTS events with approximate mouth motion. See the [avatar architecture](docs/architecture/avatar.md), [character design](docs/design/character-identity.md), and [Android avatar validation](docs/testing/android-avatar-validation.md).
