@@ -363,6 +363,10 @@ const _translations = <String, (String, String)>{
   'avatarAnimate': ('Animate character', 'تحريك الشخصية'),
   'avatarReduced': ('Reduce avatar motion', 'تقليل حركة الشخصية'),
   'avatarLarge': ('Larger character', 'تكبير الشخصية'),
+  'avatarThreeD': (
+    '3D character in voice conversations',
+    'شخصية ثلاثية الأبعاد في المحادثات الصوتية',
+  ),
   'voiceSpeaking': ('Speaking', 'جارٍ تشغيل الصوت'),
   'voiceStopped': ('Voice stopped', 'توقّف الصوت'),
   'voiceDenied': (

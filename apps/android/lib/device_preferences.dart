@@ -27,6 +27,7 @@ class DevicePreferences {
       'animate': avatar.animate,
       'reducedMotion': avatar.reducedMotion,
       'large': avatar.large,
+      'threeD': avatar.threeD,
     },
   });
 
@@ -46,6 +47,7 @@ class DevicePreferences {
         animate: flag(avatar, 'animate', defaults.animate),
         reducedMotion: flag(avatar, 'reducedMotion', defaults.reducedMotion),
         large: flag(avatar, 'large', defaults.large),
+        threeD: flag(avatar, 'threeD', defaults.threeD),
       ),
     );
   }

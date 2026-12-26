@@ -1,0 +1,12 @@
+{
+  "name": "avenelle-avatar3d",
+  "private": true,
+  "license": "UNLICENSED",
+  "scripts": {
+    "build": "esbuild src/avatar3d.js --bundle --minify --format=iife --target=chrome80 --legal-comments=inline --outfile=../android/app/src/main/assets/avatar3d/avatar3d.js"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.0",
+    "three": "0.170.0"
+  }
+}

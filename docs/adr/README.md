@@ -21,6 +21,7 @@ Accepted decisions are historical records. Do not silently rewrite an accepted d
 | [0013](0013-remembered-devices.md) | Remembered devices with rotating refresh tokens | Proposed |
 | [0014](0014-cloud-voice-and-memory.md) | Voice transcripts and saved memories on the consented cloud model | Proposed |
 | [0015](0015-actions-in-the-chat.md) | Actions handled in the chat | Proposed |
+| [0016](0016-3d-character-in-a-webview.md) | 3D character in a local WebView | Proposed |
 
 ## Status definitions
 

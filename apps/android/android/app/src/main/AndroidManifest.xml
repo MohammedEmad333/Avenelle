@@ -8,6 +8,10 @@
         android:label="${appLabel}"
         android:name="${applicationName}"
         android:allowBackup="false">
+        <!-- The 3D character page is local, so WebView sends no usage data for it. -->
+        <meta-data
+            android:name="android.webkit.WebView.MetricsOptOut"
+            android:value="true" />
         <receiver android:name=".ActionReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

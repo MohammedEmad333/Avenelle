@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'avatar/avatar_3d_view.dart';
 import 'avatar/avatar_state.dart';
 import 'avatar/avatar_view.dart';
 import 'strings.dart';
@@ -100,30 +101,10 @@ class VoiceConversationScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 26),
-              Center(
-                // A soft warm glow behind Avenelle.
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        Theme.of(context).colorScheme.primary
-                            .withValues(alpha: .28),
-                        Theme.of(context).colorScheme.primary
-                            .withValues(alpha: 0),
-                      ],
-                    ),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(28),
-                    child: AvatarView(
-                      activity: activity,
-                      preferences: avatar,
-                      compactSize: 176,
-                      largeSize: 208,
-                    ),
-                  ),
-                ),
+              Avatar3DView(
+                activity: activity,
+                preferences: avatar,
+                fallback: _portrait(context, activity),
               ),
               const SizedBox(height: 14),
               Semantics(
@@ -250,4 +231,28 @@ class VoiceConversationScreen extends StatelessWidget {
       ),
     );
   }
+
+  Widget _portrait(BuildContext context, AvatarActivity activity) => Center(
+    // A soft warm glow behind Avenelle.
+    child: DecoratedBox(
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [
+            Theme.of(context).colorScheme.primary.withValues(alpha: .28),
+            Theme.of(context).colorScheme.primary.withValues(alpha: 0),
+          ],
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: AvatarView(
+          activity: activity,
+          preferences: avatar,
+          compactSize: 176,
+          largeSize: 208,
+        ),
+      ),
+    ),
+  );
 }

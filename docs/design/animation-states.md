@@ -15,3 +15,5 @@
 Permission prompts, TTS initialization, and microphone startup keep distinct textual labels. A muted microphone can coexist with permitted playback. The portrait never provides a success claim.
 
 A change of state blends between faces over 180 ms. Motion-disabled mode switches at once and keeps a static face and status text. If the images cannot be loaded, the earlier vector portrait is used, where neutral and cheerful modes change the mouth. If that fails too, or the portrait is hidden, the app shows localized statuses and static Flutter icons.
+
+The 3D character in voice conversations follows the same states. She stands relaxed when idle, tilts her head while listening or transcribing, looks up to one side while thinking, gestures with moving lips while speaking, and looks concerned when offline or after an error. Her lip movement is approximate, like the portrait's.

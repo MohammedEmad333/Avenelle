@@ -21,6 +21,7 @@ class AvatarPreferences {
     this.animate = true,
     this.reducedMotion = false,
     this.large = false,
+    this.threeD = true,
   });
 
   final bool visible;
@@ -28,16 +29,21 @@ class AvatarPreferences {
   final bool reducedMotion;
   final bool large;
 
+  /// Whether to use the 3D character where the app has room for her.
+  final bool threeD;
+
   AvatarPreferences withChanges({
     bool? visible,
     bool? animate,
     bool? reducedMotion,
     bool? large,
+    bool? threeD,
   }) => AvatarPreferences(
     visible: visible ?? this.visible,
     animate: animate ?? this.animate,
     reducedMotion: reducedMotion ?? this.reducedMotion,
     large: large ?? this.large,
+    threeD: threeD ?? this.threeD,
   );
 }
 

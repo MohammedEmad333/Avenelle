@@ -6,6 +6,10 @@ Avatar rendering is local to Flutter. The app projects the active chat turn, voi
 
 The chat header is the assistant's main presentation. Voice displays the portrait alongside its existing session controls and localized microphone and playback status. Settings previews the cheerful expression and offers visibility, animation, reduced motion and size. Settings follow the existing in-process language and voice preference convention. They reset when the app process restarts. The compact icon and existing textual statuses work when motion is off or the portrait is hidden.
 
+## 3D character
+
+The voice conversation screen shows a 3D character when the build contains her model. `Avatar3DView` places an Android WebView that loads only packaged files. It sends the page the same Avatar Activity as the portrait, plus whether to move, and receives `ready`, `failed` or `slow`. The 2D portrait is shown while she loads and whenever 3D is unavailable, switched off, failing or too slow. She waves once when the screen opens. Reduced motion shows a still pose, and covered or background screens stop drawing. The view is hidden from screen readers, which use the existing status text. See [ADR 0016](../adr/0016-3d-character-in-a-webview.md) and the [page's build notes](../../apps/android/avatar3d/README.md).
+
 ## Runtime evaluation
 
 Documentation reviewed on 2026-12-10. Performance and memory entries describe expected costs from each rendering model. The Android checklist defines the measurements still required. All options can render bundled assets offline and need Flutter to expose equivalent status text, reduce motion, and pause hidden surfaces.

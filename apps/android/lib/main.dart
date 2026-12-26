@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'avatar/avatar_3d_view.dart';
 import 'avatar/avatar_state.dart';
 import 'avatar/avatar_view.dart';
 import 'chat_api.dart';
@@ -112,10 +113,19 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
     _voice.addListener(_refreshVoice);
     WidgetsBinding.instance.addObserver(this);
     unawaited(_loadPreferences());
+    unawaited(_checkThreeD());
     if (_api is RememberedSession) {
       _restoring = true;
       unawaited(_restoreSession());
     }
+  }
+
+  /// Whether this build and phone can show the 3D character.
+  bool _threeD = false;
+
+  Future<void> _checkThreeD() async {
+    final available = await Avatar3DView.available();
+    if (mounted && available) setState(() => _threeD = true);
   }
 
   bool _preferencesChanged = false;
@@ -800,6 +810,12 @@ class _AvenelleAppState extends State<AvenelleApp> with WidgetsBindingObserver {
                     _avatar.large,
                     (bool value) => _avatar.withChanges(large: value),
                   ),
+                  if (_threeD)
+                    (
+                      'avatarThreeD',
+                      _avatar.threeD,
+                      (bool value) => _avatar.withChanges(threeD: value),
+                    ),
                 ])
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,

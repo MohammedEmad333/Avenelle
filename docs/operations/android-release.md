@@ -47,4 +47,6 @@ GitHub Actions also builds **Avenelle Test**, a copy for trying changes on a pho
 - **Build type:** Flutter's profile mode, which runs close to release speed.
 - **Updating:** each run signs with a new temporary key. Uninstall the old Avenelle Test before installing a newer one. Leave the real Avenelle installed.
 
+GitHub's copy has no 3D character, because her model is private. To include her, add the model as described in the [3D page notes](../../apps/android/avatar3d/README.md) and build locally.
+
 It is not a release. Real updates still need the release key and the steps above.

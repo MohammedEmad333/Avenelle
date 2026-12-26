@@ -3,3 +3,7 @@
 build/
 *.iml
 .idea/
+
+# The 3D page's build tools, and the private 3D model a build may include.
+avatar3d/node_modules/
+android/app/src/main/assets/avatar3d/*.glb
