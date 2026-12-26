@@ -58,7 +58,7 @@ Avenelle is a pre-release Android app (version 0.2.0) with its own backend. `mai
 - **Chat:** saved conversation history and streamed replies. The simulated mock provider is the default. Free Google Gemini models are opt-in, with an optional Groq backup.
 - **Voice:** push-to-talk and turn-based voice conversations using on-device speech services.
 - **Memory:** optional encrypted memory with separate choices for sync and for sharing with a cloud model.
-- **Actions:** permissioned app and HTTPS handoffs, private notes, and inexact reminders.
+- **Actions:** reminders, private notes, and opening apps and HTTPS websites, all from the chat.
 - **Avatar:** an illustrated 2D portrait that blinks, changes expression and moves its mouth during playback. A 3D character is still in production.
 
 Paid cloud inference and native cloud audio are not enabled. Physical-device validation is in progress: some reminder, storage, lifecycle, performance, and accessibility cases remain pending.
@@ -143,7 +143,7 @@ Use the [voice architecture](docs/architecture/voice.md) and [physical validatio
 
 ## Android actions
 
-Open **Actions** from the conversation drawer. Choose the permissions you want to enable and review the exact details before opening an app or website, changing a note, or scheduling a reminder. The chat composer recognizes supported Arabic and English action commands. Read-only operations and private notes work offline within an authenticated session. See the [Action Engine](docs/architecture/action-engine.md) and [debug installation and validation](docs/testing/android-action-validation.md).
+Type a request in the chat, such as "Remind me to call Sara at 5", "Make a note to buy milk" or "Open YouTube", in English or Arabic. Reminders and notes are saved at once, with **Undo** and **Edit**. Apps and websites open after one tap. Saved items are under **Notes & reminders** in the conversation drawer. Requests are read on the phone and are not sent to the AI. See the [Action Engine](docs/architecture/action-engine.md).
 
 ## Memory
 

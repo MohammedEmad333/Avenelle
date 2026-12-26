@@ -1,5 +1,15 @@
 # Android action validation
 
+> The results below are for the earlier Actions screen. [ADR 0015](../adr/0015-actions-in-the-chat.md) moved actions into the chat, and that version has not been checked on a phone yet. Check that:
+>
+> 1. "Remind me in 2 minutes to stretch" asks for notification permission once, then shows Undo and Edit, and the notification arrives.
+> 2. Undo stops a reminder before it is due.
+> 3. A reminder still arrives after the phone restarts.
+> 4. "Make a note to buy milk" is saved and is still listed after closing the app and signing in again.
+> 5. "Open YouTube" and "Open example.org" each open after one tap.
+> 6. The same requests work in Arabic, with the card laid out right to left.
+> 7. Notes and reminders made before the update are still listed.
+
 ## Build under test
 
 - Integrated `main` build, commit `8f319dcb35656540a3ea86ccd14b60466d40aa6b`.

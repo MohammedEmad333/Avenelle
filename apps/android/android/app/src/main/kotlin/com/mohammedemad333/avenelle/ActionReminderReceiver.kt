@@ -36,6 +36,13 @@ class ActionReminderReceiver : BroadcastReceiver() {
     }
 }
 
+/** Keys of reminders that are over, oldest first. */
+internal fun finishedReminders(rows: Map<String, *>): List<String> =
+    rows.mapNotNull { (key, raw) ->
+        val row = JSONObject(raw as String)
+        if (row.getString("status") in setOf("pending", "delivering")) null else key to row.getLong("at")
+    }.sortedBy { it.second }.map { it.first }
+
 internal object ActionReminders {
     const val DUE = "com.mohammedemad333.avenelle.ACTION_REMINDER"
     private const val CHANNEL = "avenelle_reminders"
@@ -72,12 +79,24 @@ internal object ActionReminders {
         alarm(context).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, intent(context, key))
     }
 
+    /** Makes room when full: finished rows would otherwise block new reminders for good. */
+    private fun dropFinished(context: Context) {
+        val rows = store(context).all
+        if (rows.size < 150) return
+        val edit = store(context).edit()
+        finishedReminders(rows).take(50).forEach { edit.remove(it) }
+        check(edit.commit())
+    }
+
     @Synchronized fun schedule(context: Context, owner: String, id: String, at: Long, arabic: Boolean): String {
         val now = System.currentTimeMillis()
         require(at > now && at <= now + YEAR_MS && allowed(context))
         val key = key(owner, id)
         val existing = store(context).getString(key, null)
-        if (existing == null) check(store(context).all.size < 150)
+        if (existing == null) {
+            dropFinished(context)
+            check(store(context).all.size < 150)
+        }
         val row = JSONObject().put("at", at).put("arabic", arabic).put("status", "pending")
         write(context, key, row)
         try {

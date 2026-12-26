@@ -2,7 +2,7 @@
 
 ## Android actions
 
-The companion has an independent Android action subsystem with account-scoped local approval, encrypted notes, and native reminder and launcher ports. See the [Action Engine](action-engine.md).
+The companion has an independent Android action subsystem with requests read on the phone, encrypted account-scoped notes, and native reminder and launcher ports. See the [Action Engine](action-engine.md).
 
 
 **Status:** Accepted (ADR 0001)  
@@ -158,7 +158,7 @@ Users must be able to review, correct, export, and delete stored memories. Delet
 
 ## 6. Android action architecture
 
-Android capabilities are exposed through a controlled action registry.
+Android capabilities are exposed through a small, closed set of actions.
 
 Initial candidate capabilities:
 

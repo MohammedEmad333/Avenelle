@@ -1,6 +1,6 @@
 # Permissions and Privacy
 
-Android actions introduce narrowly scoped launcher discovery, notification permission and boot restoration for already-approved reminders. The permission switches are account-scoped. Review the [Action authorization](action-authorization.md) and [physical checks](../testing/android-action-validation.md).
+Android actions introduce narrowly scoped launcher discovery, notification permission and boot restoration for saved reminders. Android asks for notification permission with the first reminder. Review the [Action authorization](action-authorization.md) and [physical checks](../testing/android-action-validation.md).
 
 **Status:** Proposed security requirements for the Avenelle MVP.
 
@@ -63,7 +63,7 @@ Android actions introduce narrowly scoped launcher discovery, notification permi
 
 ## 6. Android actions
 
-Use a capability registry with server-side and client-side validation.
+Keep a small, closed set of actions that only the user can start.
 
 Action classes:
 
